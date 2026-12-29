@@ -18,7 +18,14 @@ import {mannequin,demo,standing} from './avatar.js'
 import {skeleton} from './skeleton.js'
 const figure=new T.Group()
 body.add(figure)
-const paint=mannequin(figure)
+const wooden=new T.Group()
+figure.add(wooden)
+const paint=mannequin(wooden)
+import {measuredFigure,readFrames} from './measured.js'
+import {createBall} from './ball.js'
+import {lesson,stepAt} from './lesson.js'
+const measured=measuredFigure(figure),ball=createBall(body)
+let teach
 const overlay=skeleton(body)
 const layers=[figure,overlay.dots,overlay.links]
 const controls=[...document.querySelectorAll('#layers button')]
@@ -73,14 +80,20 @@ canvas.onpointermove=e=>{
  draw()
 }
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
-function pose(points){
+function pose(points,frame){
  body.visible=!!points
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
- paint(points)
+ const recorded=!!frame?.facing
+ wooden.visible=!recorded
+ measured.group.visible=ball.group.visible=recorded
+ if(recorded){
+  measured.update(points,frame.facing,ball.released(frame))
+  ball.update(frame)
+ }else paint(points)
  overlay.update(points)
  const floorY=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
- updateFloor(points,floorY,!!sample)
+ updateFloor(points,floorY,!!sample,recorded?frame.ground:null)
  draw()
 }
 function setup(){
@@ -112,7 +125,8 @@ function display(i){
  const frame=frames[index]
  if(!frame)return
  timeline.value=index
- pose(frame.points)
+ pose(frame.points,frame)
+ if(sample){showLesson();$('hint').textContent='棒球位置為推估'}
  if(frame.filled)$('hint').textContent='補格推估 · 請對照原片'
  else if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
  showTime()
@@ -122,6 +136,13 @@ function pause(){
  playing=false
  $('play').textContent='播放'
  cancelAnimationFrame(clock)
+}
+function showLesson(){
+ const now=stepAt(sample.events,index)
+ if($('lesson').dataset.step===sample.id+now)return
+ $('lesson').dataset.step=sample.id+now
+ $('events').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',String(i===now)))
+ teach(sample,now)
 }
 let interacted=false
 function step(i){interacted=true;pause();display(i)}
@@ -212,7 +233,7 @@ $('file').onchange=async e=>{
  $('side').textContent='側面'
  $('rear').textContent='背面'
  picker.value=''
- $('events').hidden=true
+ $('events').hidden=$('lesson').hidden=true
  profile=proportions
  $('fit').textContent=''
  frames=[]
@@ -289,7 +310,7 @@ $('file').onchange=async e=>{
 }
 
 const picker=$('pitch')
-let samples=[]
+let samples=[],ranked=0
 async function loadPitch(){
  job?.abort()
  job=new AbortController()
@@ -300,26 +321,25 @@ async function loadPitch(){
  $('status').textContent='載入 Driveline 動捕資料…'
  try{
   const response=await fetch('./obp/'+selected.id+'.json',{signal})
-  const {ticks,keys,xyz}=await response.json()
+  const data=await response.json()
   if(signal.aborted)return
   setup()
   sample=selected
   $('front').textContent='側視'
   $('side').textContent='捕手'
   $('rear').textContent='反側'
-  frames=ticks.map((tick,i)=>{
-   const points=[]
-   keys.forEach((key,j)=>points[key]=new T.Vector3(...xyz[i][j]).multiplyScalar(.001))
-   return {points,time:tick/360}
-  })
+  frames=readFrames(data)
+  for(const frame of frames)frame.ground=data.ground
+  measured.load(data.body,sample.hand==='右')
+  ball.load(frames,sample.events[3],sample.hand==='右',data.plate,sample.speed)
   $('panel').hidden=false
   $('transport').hidden=false
   $('source').hidden=video.hidden=true
   $('demo').hidden=true
-  $('events').hidden=false
+  $('events').hidden=$('lesson').hidden=false
   $('progress').value=0
   $('fit').textContent=''
-  $('status').textContent='OBP '+sample.id+' · 投手 '+sample.user+' · '+sample.hand+'投 '+sample.speed+' mph · 臂角 '+sample.angle+'°'
+  $('status').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 量測排名 '+sample.rank+' / '+ranked+' · '+sample.id
   timeline.max=frames.length-1
   body.rotation.set(.27,0,0)
   camera.zoom=1
@@ -332,13 +352,15 @@ async function loadPitch(){
 }
 async function initSamples(){
  try{
-  samples=await (await fetch('./obp/index.json')).json()
-  const groups=['一般高臂位','3/4','側投近似','最低臂位（未確認下勾）']
-  groups.forEach((name,i)=>{
+  const list=await (await fetch('./obp/index.json')).json()
+  samples=list.pitches
+  ranked=list.ranked
+  teach=lesson($('lesson'),list.norms)
+  new Set(samples.map(item=>item.group)).forEach(name=>{
    const group=document.createElement('optgroup')
    group.label=name
-   for(const item of samples.slice(i*3,i*3+3)){
-    group.append(new Option(name+' · '+item.hand+'投 '+item.angle+'°',item.id))
+   for(const item of samples.filter(item=>item.group===name)){
+    group.append(new Option(name+' · '+item.hand+'投 '+item.speed+' mph · 臂角 '+item.angle+'°',item.id))
    }
    picker.append(group)
   })

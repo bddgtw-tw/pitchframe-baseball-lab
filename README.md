@@ -91,3 +91,4 @@ PitchFrame 的程式碼採 [MIT License](LICENSE)：可以自由使用、修改�
 第三方元件依各自授權使用：
 
 - MediaPipe Pose `0.5.1675469404`，Apache 2.0；見 `pose-LICENSE-Apache-2.0.txt`。
+- PitchGrow 投球示範資料（`pitchgrow/obp/`）**不適用 MIT**。改編自 Driveline Baseball Research and Development、Kyle Boddy，[The OpenBiomechanics Project](https://github.com/drivelineresearch/openbiomechanics)，採 CC BY-NC-SA 4.0，僅限非商業用途，職業運動組織與金融分析公司人員另有限制；見 `pitchgrow/obp/LICENSE-DATA.md`。產生方式見 `scripts/obp/build.py`。
