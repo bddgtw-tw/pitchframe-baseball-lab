@@ -14,12 +14,17 @@ export const settings={
  swapCost:.02,    // 每一格左右對調的代價（公尺）
  lost:.4,         // 換人確認秒數
  windows:[.036,.07,.12], // 平滑視窗半徑（秒），由窄到寬
- k:2              // 視窗擴大的容許誤差（標準差倍數）
+ accel:200,       // 公尺／秒平方，關節可能的最大加速度；超出的抖動視為辨識雜訊
+ rank:.8,         // 取附近抖動的第幾百分位當作雜訊
+ speed:1,         // 速度上限倍率，1 為成人投手等級
+ k:2.5            // 視窗擴大的容許誤差（標準差倍數）
 }
 const PAIRS=[[23,24],[25,26],[27,28],[29,30],[31,32],[11,12],[13,14],[15,16],[17,18],[19,20],[21,22]]
 const LEGS=PAIRS.slice(0,5),ARMS=PAIRS.slice(5)
 // 骨長限制的父子順序；軀幹另外處理
 const LIMBS=[[11,13],[13,15],[15,17],[15,19],[15,21],[12,14],[14,16],[16,18],[16,20],[16,22],[23,25],[25,27],[27,29],[27,31],[24,26],[26,28],[28,30],[28,32]]
+// 各關節相對髖部的速度上限（公尺／秒）：軀幹、手肘、手腕、手掌、膝、踝足
+const LIMIT=Array.from({length:N},(_,i)=>i<11?8:i<13?7:i<15?13:i<17?20:i<23?25:i<25?4:i<27?10:14)
 const median=a=>{
  if(!a.length)return 0
  const s=Float64Array.from(a).sort(),m=s.length>>1
@@ -172,7 +177,7 @@ export class PoseTrack{
   let a=from
   // 尾端更新時沿用較早的左右標記與狀態，運算向前多取一段作為上下文
   while(a>0&&f[from].time-f[a].time<.3)a--
-  const n=to-a,time=new Float64Array(n),pos=new Float32Array(n*N*3),state=new Uint8Array(n*N)
+  const n=to-a,time=new Float64Array(n),pos=new Float32Array(n*N*3),state=new Uint8Array(n*N),vis=new Float32Array(n*N)
   for(let i=0;i<n;i++){
    const frame=f[a+i]
    time[i]=frame.time
@@ -180,6 +185,7 @@ export class PoseTrack{
    for(let j=0;j<N;j++){
     const s=source(frame,j)
     pos.set(frame.raw.world.subarray(s*3,s*3+3),(i*N+j)*3)
+    vis[i*N+j]=frame.raw.vis[s]
     state[i*N+j]=frame.raw.vis[s]>=settings.enter?MEASURED:frame.raw.vis[s]>=settings.stay?3:HIDDEN
    }
   }
@@ -203,10 +209,11 @@ export class PoseTrack{
     i=r-1
    }
    this.outliers(time,pos,state,segment,n,j)
+   this.plausible(time,pos,state,segment,n,j,vis)
    fill(time,pos,state,segment,n,j)
   }
   const out=new Float32Array(pos)
-  for(let j=0;j<N;j++)for(let i=from-a;i<n;i++)if(state[i*N+j])this.smooth(time,pos,state,segment,n,i,j,out)
+  for(let j=0;j<N;j++)for(let i=from-a;i<n;i++)this.smooth(time,pos,state,segment,n,i,j,out,vis)
   for(let i=from-a;i<n;i++){
    const frame=f[a+i]
    const near=frame.raw?frame.segment:between(f,a+i)
@@ -219,6 +226,39 @@ export class PoseTrack{
    frame.points=points
    frame.state=flags
    frame.estimated=!frame.raw
+  }
+ }
+ // 速度檢查：找出可信度總和最高、且相鄰兩點速度不超過人體極限的一串，其餘視為誤判。
+ // 被剔除的點改用前後內插，只有短缺口會標成推估，長缺口維持低可信度。
+ plausible(time,pos,state,segment,n,j,vis){
+  const at=i=>(i*N+j)*3,limit=settings.speed*LIMIT[j]
+  const score=new Float64Array(n),from=new Int32Array(n).fill(-1),list=[]
+  let end=-1
+  for(let i=0;i<n;i++){
+   if(!vis[i*N+j])continue // 沒有辨識結果
+   const own=Math.max(.05,vis[i*N+j])
+   score[i]=own
+   for(let q=list.length-1;q>=0;q--){
+    const k=list[q],dt=time[i]-time[k]
+    const linked=segment(k)===segment(i)
+    if(dt>.4||!linked){if(score[k]+own>score[i]){score[i]=score[k]+own;from[i]=k}if(dt>.8||!linked)break;continue}
+    const d=Math.hypot(pos[at(i)]-pos[at(k)],pos[at(i)+1]-pos[at(k)+1],pos[at(i)+2]-pos[at(k)+2])
+    if(d<=.04+limit*dt&&score[k]+own>score[i]){score[i]=score[k]+own;from[i]=k}
+   }
+   list.push(i)
+   if(end<0||score[i]>=score[end])end=i
+  }
+  const keep=new Uint8Array(n)
+  for(let i=end;i>=0;i=from[i])keep[i]=1
+  let l=-1
+  for(let i=0;i<n;i++){
+   if(state[i*N+j]===MEASURED&&!keep[i])state[i*N+j]=HIDDEN
+   if(!keep[i])continue
+   if(l>=0&&segment(l)===segment(i)&&time[i]-time[l]<=.25)for(let q=l+1;q<i;q++){
+    const u=(time[q]-time[l])/(time[i]-time[l])
+    for(let x=0;x<3;x++)pos[at(q)+x]=pos[at(l)+x]*(1-u)+pos[at(i)+x]*u
+   }
+   l=i
   }
  }
  // 單格跳點：前後格彼此接近、只有這格遠離時剔除。前後格距離大代表真的在快速移動，保留。
@@ -237,11 +277,27 @@ export class PoseTrack{
    if(off>Math.max(.12,7*s)&&off>2.5*span)state[b]=HIDDEN
   }
  }
+ // 前後 0.12 秒內的抖動若超過人體可能的加速度，代表這段辨識本身不穩，提高雜訊估計
+ unrest(time,pos,state,segment,n,i,j){
+  const list=[]
+  for(let q=Math.max(1,i-12);q<Math.min(n-1,i+13);q++){
+   if(Math.abs(time[q]-time[i])>.12||!state[(q-1)*N+j]||!state[q*N+j]||!state[(q+1)*N+j]||segment(q-1)!==segment(q+1))continue
+   const a=time[q]-time[q-1],b=time[q+1]-time[q],u=a/(a+b)
+   if(a+b>.15)continue
+   let d=0
+   for(let x=0;x<3;x++)d+=(pos[(q*N+j)*3+x]-pos[((q-1)*N+j)*3+x]*(1-u)-pos[((q+1)*N+j)*3+x]*u)**2
+   list.push(Math.max(0,Math.sqrt(d)-settings.accel*a*b/2)/Math.sqrt(3*(1+u*u+(1-u)*(1-u))))
+  }
+  if(list.length<3)return 0
+  list.sort((a,b)=>a-b)
+  return list[Math.floor(list.length*settings.rank)]
+ }
  // 局部二次迴歸，前後對稱所以沒有延遲。視窗由窄放寬，估計值超出雜訊範圍就停，峰值因此保留。
- smooth(time,pos,state,segment,n,i,j,out){
+ smooth(time,pos,state,segment,n,i,j,out,vis){
   const id=segmentNear(segment,i,n)
+  const local=this.unrest(time,pos,state,segment,n,i,j)
   for(let axis=0;axis<3;axis++){
-   const sigma=this.noise[j*3+axis]
+   const sigma=Math.max(this.noise[j*3+axis],local)
    let low=-Infinity,high=Infinity,best=pos[(i*N+j)*3+axis]
    if(state[i*N+j]===MEASURED){low=best-settings.k*sigma;high=best+settings.k*sigma}
    for(const h of settings.windows){
@@ -252,8 +308,8 @@ export class PoseTrack{
      if(Math.abs(t)>=1)break
      const other=segment(q)
      if(other>=0&&id>=0&&other!==id)break
-     if(!state[q*N+j])break
-     const w=(1-t*t)*(state[q*N+j]===ESTIMATED?.25:1),y=pos[(q*N+j)*3+axis]
+     if(!state[q*N+j]&&!vis[q*N+j])break
+     const w=(1-t*t)*(state[q*N+j]===MEASURED?1:.25),y=pos[(q*N+j)*3+axis]
      s0+=w;s1+=w*t;s2+=w*t*t;s3+=w*t*t*t;s4+=w*t*t*t*t
      y0+=w*y;y1+=w*t*y;y2+=w*t*t*y
      ws.push(w,t);count++

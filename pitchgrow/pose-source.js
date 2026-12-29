@@ -1,5 +1,5 @@
 // 辨識器的統一介面：優先用 worker，不支援時退回主執行緒（ai.js 的 initialize）。
-export function createDetector({mode='IMAGE',people=2,fallback}={}){
+export function createDetector({mode='VIDEO',people=1,fallback}={}){
  let worker,plain,serial=0
  const waiting=new Map()
  const stop=error=>{
@@ -35,6 +35,11 @@ export function createDetector({mode='IMAGE',people=2,fallback}={}){
  const api={
   ready:start(),
   get threaded(){return !!worker},
+  // 換新影片前呼叫，清掉上一段的追蹤狀態
+  async reset(){
+   await api.ready
+   if(worker)await ask({type:'reset'},[],20000)
+  },
   // source 為 canvas；回傳 {world,image}
   async detect(source,time){
    await api.ready

@@ -272,7 +272,7 @@ function wait(v,event,signal,limit=15000){
 }
 // 打開選片視窗時就開始載入模型，選好影片時多半已就緒
 function warm(){
- detector??=createDetector({mode:'IMAGE',people:2,fallback:()=>initialize()})
+ detector??=createDetector({fallback:()=>initialize()})
  detector.ready.catch(()=>{detector=null})
  return detector
 }
@@ -316,7 +316,7 @@ $('file').onchange=async e=>{
   const scale=Math.min(1,960/Math.max(reader.videoWidth,reader.videoHeight))
   sample.width=Math.round(reader.videoWidth*scale)
   sample.height=Math.round(reader.videoHeight*scale)
-  try{await model.ready}catch{throw Error('模型載入失敗，請確認連線並重試。')}
+  try{await model.reset()}catch{throw Error('模型載入失敗，請確認連線並重試。')}
   source=await openFrames({track:info?.track&&{...info.track,file},list,async seek(target){
    if(Math.abs(reader.currentTime-target)>1e-4){
     const ready=wait(reader,'seeked',signal,8000)
