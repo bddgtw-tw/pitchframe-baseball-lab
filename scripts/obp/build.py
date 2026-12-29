@@ -123,6 +123,26 @@ def quaternion(m):
     return np.linalg.eigh(k)[1][:, :, 3]
 
 
+# Driveline's mound is a flat turf ramp. Three force plates are set into it and their corners are in every C3D:
+# one under the rubber (level) and two under the landing foot. Rubber and ramp outline are not in the data; they were
+# read off the release's force_plates.jpeg with the plate corners as scale (rubber came out .62 m wide, real .61).
+BACK, FLAT, FRONT, RUBBER, MIDDLE = -.30, .154, 2.85, -.02, .30   # lab metres; MIDDLE is the screen z of the rubber
+
+
+def deck(user, name, rear, lead):
+    """Ramp profile [[x, y] back, end of the level part, front], set to the height of the two planted soles."""
+    c = np.array(ezc3d.c3d(str(SRC / 'c3d' / f'{int(user):06d}' / name))['parameters']['FORCE_PLATFORM']['CORNERS']['value']).transpose(2, 1, 0)
+    c = sorted(c, key=lambda q: q[:, 0].mean())
+    front = np.concatenate(c[1:]).mean(0); high = c[0][:, 2].mean()
+    slope = (front[2] - high) / (front[0] - FLAT)
+    at = lambda x: high + slope * max(x - FLAT, 0)
+    # Plates sit under ~13 mm of turf and the lab zero drifts between sessions, so the feet set the height.
+    gaps = [rear[1] - at(rear[0]), lead[1] - at(lead[0])]; lift = np.mean(gaps)
+    return dict(line=[[x, at(x) + lift] for x in (BACK, FLAT, FRONT)], rubber=RUBBER,
+                slope=round(float(np.degrees(np.arctan(-slope))), 1),
+                plates=[[q[:, 0].min(), q[:, 0].max(), -q[:, 1].max(), -q[:, 1].min()] for q in c]), abs(gaps[0] - lift) * 1000
+
+
 def export(sp):
     g, m, p = landmarks[sp], meta.loc[sp], poi.loc[sp]
     e = g[ALL_EVENTS].iloc[0]
@@ -178,17 +198,21 @@ def export(sp):
     def sole(i, a, b):
         j = joints[27 + i][a:b]; return np.median(j, 0) - [0, ankle[i], 0]
     rear, lead = sole(t, 0, max(8, tick(e.pkh_time) // 2)), sole(1 - t, tick(e.fp_100_time), br)
-    ground = np.round([rear[0] + shift[0], rear[1] + shift[1], lead[0] + shift[0], lead[1] + shift[1]], 3).tolist()
-    plate = np.round(np.array([18.44, .75, 0]) + shift, 3).tolist()   # centre of the zone, from the rubber
+    mound, gap_mm = deck(m.user, m.filename_new, rear, lead)
+    mound = dict(line=(np.array(mound['line']) + shift[:2]).round(3).tolist(), rubber=round(mound['rubber'] + shift[0], 3),
+                 middle=round(MIDDLE + shift[2], 3), slope=mound['slope'],
+                 plates=[np.round(np.array(b) + shift[[0, 0, 2, 2]], 3).tolist() for b in mound['plates']])
+    # Aim point of the pitch: centre of the zone, .75 m over the level ground, straight out from the rubber.
+    plate = [round(mound['rubber'] + 18.44, 3), round(mound['line'][2][1] + .75, 3), mound['middle']]
     quats = np.stack([quaternion(turn[q])[ticks] for q in PARTS], 1)
     out = dict(keys=KEYS, ticks=ticks, xyz=data.tolist(), parts=PARTS, turn=np.rint(quats * 1000).astype(int).tolist(),
-               body=body, ground=ground, plate=plate)
+               body=body, mound=mound, plate=plate)
     (OUT / f'{sp}.json').write_text(json.dumps(out, separators=(',', ':')))
 
     truth = everything[ticks] + shift
     err = norm(data / 1000 - truth) * 1000
     q = np.rint(quats * 1000); qe = np.degrees(2 * np.arccos(np.clip(np.abs((unit(q) * quats).sum(-1)), 0, 1)))
-    report = dict(sp=sp, frames=len(ticks), joint_mean=err.mean(), joint_max=err.max(), turn_max=qe.max(),
+    report = dict(sp=sp, frames=len(ticks), slope=mound['slope'], foot_gap_mm=gap_mm, joint_mean=err.mean(), joint_max=err.max(), turn_max=qe.max(),
                   event_ms=max(abs(ticks[ticks.index(tick(e[c]))] / RATE - e[c]) for c in EVENTS) * 1000,
                   **{'fit_' + a: float(np.median(b[max(tick(e.pkh_time) - 20, 0):br + 20])) for a, b in fit.items()})
     return [ticks.index(tick(e[c])) for c in EVENTS], report

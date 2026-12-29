@@ -38,7 +38,7 @@ const T={
  },
  async view(){
   const p=await open();await p.setInputFiles('#file',clip);await done(p);await p.waitForTimeout(500)
-  await p.click('#side');await seek(p,3);await p.waitForTimeout(500);const a=await hash(p)
+  await p.click('#view-left');await seek(p,3);await p.waitForTimeout(500);const a=await hash(p)
   await p.click('#next');await p.click('#prev');await p.waitForTimeout(500)
   ok('逐格保留視角',a===await hash(p))
   await p.click('#play');await p.waitForTimeout(500);await p.click('#play');await seek(p,3);await p.waitForTimeout(500)
@@ -82,7 +82,7 @@ T.demo=async()=>{
  ok('動捕示範循環',await at()<end-2&&await p.textContent('#play')==='暫停')
  const spots=[];for(const n of [0,1,2,3]){await p.locator('#events button').nth(n).click();spots.push(await at())}
  ok('四個事件依序跳轉',spots.every((v,i)=>!i||v>spots[i-1]),spots.join(' '))
- const talk=await p.textContent('#lesson');ok('學習說明跟著事件',/放球/.test(talk)&&/球速/.test(talk)&&await p.textContent('#hint')==='棒球位置為推估')
+ const talk=await p.textContent('#lesson');ok('學習說明跟著事件',/放球/.test(talk)&&/球速/.test(talk)&&/投手丘坡度/.test(await p.textContent('#slope')))
  await seek(p,20);await p.locator('#next').hover();await p.mouse.down();await p.waitForTimeout(900);await p.mouse.up();const far=await at();await p.waitForTimeout(300)
  ok('長按連續逐格、放開即停',far>22&&far===await at(),`20 ${far}`)
  const c=await hash(p);await p.locator('#layers button').nth(1).click();const d=await hash(p);await p.locator('#layers button').nth(1).click()
@@ -91,7 +91,19 @@ T.demo=async()=>{
  const id=await p.evaluate(()=>{const s=document.getElementById('pitch');s.value=s.querySelectorAll('optgroup option')[4].value;s.onchange();return s.value})
  await p.waitForTimeout(2500);ok('建模中切回動捕',(await st(p)).endsWith(id)&&!p.errs.length,p.errs.join())
  await p.setInputFiles('#file',clip);const s=await done(p)
- ok('再切回影片',/已完成/.test(s)&&await p.locator('#events').isHidden()&&await p.locator('#lesson').isHidden()&&!p.errs.length,s+p.errs)
+ ok('再切回影片',/已完成/.test(s)&&await p.locator('#events').isHidden()&&await p.locator('#lesson').isHidden()&&await p.locator('#slope').isHidden()&&!p.errs.length,s+p.errs)
+}
+// 七個標準視角：示範與匯入影片共用；播放、逐格與換片都保留所選視角
+T.angles=async()=>{
+ const p=await open(),ids=['iso','top','front','right','left','back','bottom'],pressed=()=>p.evaluate(()=>[...document.querySelectorAll('#views [aria-pressed=true]')].map(b=>b.id).join())
+ await p.waitForFunction(()=>/量測排名/.test(document.getElementById('status').textContent))
+ const round=async name=>{const seen=new Set();let marks=true;for(const id of ids){await p.click('#view-'+id);await p.waitForTimeout(80);marks&&=await pressed()==='view-'+id;seen.add(await hash(p))};ok(name+'七個視角各自不同',marks&&seen.size===7,seen.size)}
+ await p.locator('#events button').nth(3).click();await round('示範')
+ await p.setInputFiles('#file',clip);await done(p);ok('匯入影片預設為拍攝方向',await pressed()==='view-front')
+ await seek(p,20);await round('影片')
+ await p.click('#view-iso');await p.click('#next');await p.click('#play');await p.waitForTimeout(400);await p.click('#play');ok('播放與逐格不改視角',await pressed()==='view-iso')
+ const q=await p.locator('canvas').boundingBox();await p.mouse.move(q.x+150,q.y+100);await p.mouse.down();await p.mouse.move(q.x+190,q.y+110,{steps:3});await p.mouse.up()
+ ok('拖曳後改為自訂角度',await pressed()===''&&await p.textContent('#viewnote')==='自訂角度'&&!p.errs.length,p.errs.join())
 }
 if(empty)T.empty=async()=>{const p=await open();await p.setInputFiles('#file',empty);const s=await done(p);ok('無人畫面',/未辨識到/.test(s),s)}
 const only=process.env.ONLY?.split(',')

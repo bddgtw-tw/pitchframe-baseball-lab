@@ -1,4 +1,4 @@
-import {retarget,proportions,fitBody} from './rig.js?v=20261229'
+import {retarget,proportions,fitBody} from './rig.js?v=20261229c'
 import * as T from './three.js'
 import {HIDDEN,PoseTrack,person,tween} from './pose-filter.js?v=20261229b'
 import {readFrameTimes,planFrames} from './frame-times.js?v=20261229b'
@@ -17,16 +17,16 @@ scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
-import {mannequin,demo,standing} from './avatar.js?v=20261229'
-import {skeleton} from './skeleton.js?v=20261229'
+import {mannequin,demo,standing} from './avatar.js?v=20261229c'
+import {skeleton} from './skeleton.js?v=20261229c'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229'
-import {createBall} from './ball.js?v=20261229'
-import {lesson,stepAt} from './lesson.js?v=20261229'
+import {measuredFigure,readFrames} from './measured.js?v=20261229c'
+import {createBall} from './ball.js?v=20261229c'
+import {lesson,stepAt} from './lesson.js?v=20261229c'
 const measured=measuredFigure(figure),ball=createBall(body)
 let teach
 const overlay=skeleton(body)
@@ -45,22 +45,31 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {createFloor} from './floor.js?v=20261229'
+import {moundCorners} from './mound.js?v=20261229c'
+import {createViews,subject,reach} from './views.js?v=20261229c'
+import {createFloor} from './floor.js?v=20261229c'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
 function draw(){
- if(renderer&&canvas.clientWidth)renderer.render(scene,camera)
+ updateFloor.group.visible=body.rotation.x>-.01 // the ground must not hide a view from below
+ if(!renderer||!canvas.clientWidth)return
+ body.position.copy(shown.centre).applyEuler(body.rotation).negate() // turn about the middle of the motion
+ renderer.render(scene,camera)
 }
+// The view is fitted to the whole motion, not to the current frame, so nothing leaves the picture while it plays.
+const PAD={x:10,top:10,bottom:26} // the caption sits at the bottom
+let shown=subject([{points:retarget(demo())}]),need=[1.02,1.02]
 function resize(){
  if(!renderer||!canvas.clientWidth)return
- const ratio=canvas.clientWidth/canvas.clientHeight
- camera.right=Math.max(sample?1.73:1.02,ratio*(sample?1.19:1.02))
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ const unit=Math.max(need[0]*2/(w-2*PAD.x),need[1]*2/(h-PAD.top-PAD.bottom)) // metres per pixel
+ camera.right=w*unit/2
  camera.left=-camera.right
- camera.top=camera.right/ratio
- camera.bottom=-camera.top
+ camera.top=h*unit/2+(PAD.top-PAD.bottom)*unit/2
+ camera.bottom=camera.top-h*unit
  camera.updateProjectionMatrix()
- renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
+ renderer.setSize(w,h,false)
  draw()
 }
 const watcher=new ResizeObserver(resize)
@@ -70,9 +79,13 @@ function zoom(factor){
 }
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
-for(const [id,angle] of [['front',0],['side',Math.PI/2],['rear',Math.PI]]){
- $(id).onclick=()=>{body.rotation.set(.27,sample&&id==="side"?-angle:angle,0);draw()}
-}
+const angles=createViews($('views'),$('viewnote'),(x,y)=>{
+ body.rotation.set(x,y,0)
+ need=reach(shown,x,y)
+ need[1]=Math.max(need[1],.8) // a person seen from above should not fill the picture
+ camera.zoom=1
+ resize()
+})
 // 單指旋轉，雙指縮放
 const pointers=new Map()
 function release(e){pointers.delete(e.pointerId)}
@@ -83,6 +96,7 @@ function move(e){
  if(pointers.size===1){
   body.rotation.y+=(now.x-last.x)*.014
   body.rotation.x=T.MathUtils.clamp(body.rotation.x+(now.y-last.y)*.012,-1.55,1.55)
+  angles.free()
   draw()
  }else if(pointers.size===2){
   const other=[...pointers].find(([id])=>id!==e.pointerId)[1]
@@ -135,7 +149,7 @@ function pose(points,frame){
  }else paint(points)
  overlay.update(points)
  const floorY=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
- updateFloor(points,floorY,!!sample,recorded?frame.ground:null)
+ updateFloor(points,floorY,recorded?frame.mound:null)
  draw()
 }
 function setup(){
@@ -169,16 +183,16 @@ function select(i){
 }
 const CORE=[11,12,13,14,15,16,23,24,25,26,27,28]
 const vectors=points=>Array.from({length:33},(_,i)=>new T.Vector3().fromArray(points,i*3))
+const shaped=frame=>frame.points&&retarget(vectors(frame.points),null,profile)
 // 濾波後的姿勢套到人偶比例，並標示推估或低可信度
 function show(frame,moving=false){
  if(sample){ // 動捕示範是實測關節與方向，直接使用
   pose(frame.points,frame)
   showLesson()
-  $('hint').textContent='棒球位置為推估'
   return
  }
  if(!frame.points)return pose(null)
- pose(retarget(vectors(frame.points),null,profile))
+ pose(shaped(frame))
  const unsure=CORE.some(j=>frame.state[j]===HIDDEN)
  $('hint').textContent=moving?(unsure?'補間 · 部分關節可信度低':'補間推估'):frame.estimated?'補格推估 · 請對照原片':unsure?'部分關節可信度低，請對照原片':''
 }
@@ -366,11 +380,8 @@ $('file').onchange=async e=>{
  frames=track.frames
  index=0
  sample=null
- $('front').textContent='原視角'
- $('side').textContent='側面'
- $('rear').textContent='背面'
  picker.value=''
- $('events').hidden=$('lesson').hidden=true
+ $('events').hidden=$('lesson').hidden=$('slope').hidden=true
  profile=proportions
  $('fit').textContent=''
  interacted=false
@@ -435,8 +446,8 @@ $('file').onchange=async e=>{
      $('transport').hidden=false
      $('source').hidden=false
      $('demo').hidden=true
-     body.rotation.set(.27,0,0)
-     camera.zoom=1
+     shown=subject([{points:shaped(frames[found-1])}])
+     angles.use('clip')
      resize()
      display(found-1)
     }
@@ -450,6 +461,7 @@ $('file').onchange=async e=>{
   profile=fit.profile
   $('fit').textContent=found?fit.summary:''
   building=false
+  if(found){shown=subject(frames.map(f=>({points:shaped(f)})));angles.use('clip')}
   if(found&&!playing)refresh()
   const s=track.summary()
   $('status').textContent=found?'已完成 · '+s.measured+' / '+s.total+' 格可辨識'+(s.estimated?'，另有 '+s.estimated+' 格推估':'')+(s.segments>1?'，中途換人或中斷 '+(s.segments-1)+' 次':'')+'。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
@@ -476,16 +488,13 @@ async function loadPitch(){
  if(!selected)return
  $('status').textContent='載入 Driveline 動捕資料…'
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229c',{signal})
   const data=await response.json()
   if(signal.aborted)return
   setup()
   sample=selected
-  $('front').textContent='側視'
-  $('side').textContent='捕手'
-  $('rear').textContent='反側'
   frames=readFrames(data)
-  for(const frame of frames)frame.ground=data.ground
+  for(const frame of frames)frame.mound=data.mound
   measured.load(data.body,sample.hand==='右')
   ball.load(frames,sample.events[3],sample.hand==='右',data.plate,sample.speed)
   $('panel').hidden=false
@@ -496,9 +505,11 @@ async function loadPitch(){
   $('progress').value=0
   $('fit').textContent=''
   $('status').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 量測排名 '+sample.rank+' / '+ranked+' · '+sample.id
+  $('slope').hidden=false
+  $('slope').textContent='投手丘坡度約 '+data.mound.slope.toFixed(1)+'°（實測）· 棒球位置為推估'
   timeline.max=frames.length-1
-  body.rotation.set(.27,0,0)
-  camera.zoom=1
+  shown=subject(frames,moundCorners(data.mound))
+  angles.use('pitch')
   resize()
   display(0)
   $('play').click()
@@ -508,7 +519,7 @@ async function loadPitch(){
 }
 async function initSamples(){
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229c')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
