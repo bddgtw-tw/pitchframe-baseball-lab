@@ -5,8 +5,9 @@ const root=path.join(__dirname,'../..'),out=path.join(root,'pitchgrow/obp/thumbs
 const types={'.html':'text/html','.js':'text/javascript','.json':'application/json'}
 const page=`<canvas width=360 height=360></canvas><script type="module">
 import * as T from '/pitchgrow/three.js'
-import {loadToy,toyFigure,readAxes,GRIP} from '/pitchgrow/toy/toy.js'
+import {loadToy,toyFigure,readAxes} from '/pitchgrow/toy/toy.js'
 import {plastic,studio} from '/pitchgrow/toy/look.js'
+import {place} from '/pitchgrow/release.js'
 import {readFrames} from '/pitchgrow/measured.js'
 const canvas=document.querySelector('canvas'),r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,preserveDrawingBuffer:true})
 r.setPixelRatio(1);r.setSize(360,360)
@@ -18,8 +19,8 @@ const toy=toyFigure(body,asset,plastic());toy.group.visible=true
 window.shoot=async(id,right,at)=>{
  const data=await (await fetch('/pitchgrow/obp/'+id+'.json')).json(),frames=readFrames(data),f=frames[at]
  toy.load(data.body,right,frames,readAxes(data));light.use(true,r)
- toy.update(f.points,f.facing,false)
- const s=right?1:0;ball.position.copy(GRIP).applyQuaternion(right?f.facing.handR:f.facing.handL).add(f.points[15+s])
+ toy.update(f.points,f.facing,0)
+ const s=right?1:0;ball.position.copy(place(0,right)).applyQuaternion(right?f.facing.handR:f.facing.handL).add(f.points[15+s])
  const hip=f.points[23].clone().lerp(f.points[24],.5),mid=new T.Vector3(hip.x,hip.y+.28,hip.z-(right?1:-1)*WHERE)
  light.aim(mid);cam.position.copy(mid).add(new T.Vector3(8,0,0));cam.lookAt(mid);r.render(scene,cam)
  return canvas.toDataURL('image/webp',.86)

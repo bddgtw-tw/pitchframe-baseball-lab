@@ -192,17 +192,47 @@ add('toeL',(-.066,SO-.004,.09),(.07,-.01,.225),lambda p:join(both(shoe(p),-(toe(
 # ---------------------------------------------------------------- hands: the simplified hands of the earlier body, in the wrist's frame
 import igl
 from pathlib import Path
-HANDS=np.load(Path(__file__).parent/'hands.npz')
-def hand(key):
-    v,t=HANDS[key+'_v'],HANDS[key+'_t']
-    def f(p):
-        q=p.reshape(-1,3);d=np.asarray(igl.signed_distance(q.astype(float),v.astype(float),t.astype(np.int32),sign_type=igl.SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER)[0]).reshape(p.shape[:-1])
-        d=join(d,rod(p,(0,.018,0),(0,.05,.001),.0205,.022),.012)-.0008
-        d=both(d,-(Y(p)-.0125),.003)
-        return cut(d,ball(p,(0,0,0),.0215),.002)
-    return f
-add('handL',(-.075,.005,-.045),(.06,.215,.09),hand('loose'),4200,h=.0013,soft=.0011)
-add('gripL',(-.075,.005,-.045),(.06,.215,.11),hand('grip'),4200,h=.0013,soft=.0011)
+HANDS=np.load(Path(__file__).parent/'hands.npz') # v,t: open hand; w: share of the palm and of the three bones of each finger; j: finger joints
+# Bends in radians: knuckle, middle joint, tip joint, spread; for the thumb: across, middle, tip, roll. No finger is measured.
+# `grip`: a four-seam grip, solved so that the pads of thumb, index and middle finger lie on a ball of 36.6 mm at (-.012,.146,.05).
+# `tip`: the ball leaves the pads of index and middle finger at (-.012,.178,.062). `snap`: the fingers follow through. `loose`: at rest.
+BENDS=dict(grip=[[.363,.313,-.03,-.636],[-.2,.279,.752,.265],[-.195,.681,.612,-.202],[-.174,.583,1.1,-.3],[.85,1.15,.7,-.03]],
+    tip=[[.33,.1,-.03,-.45],[-.2,0,.29,.22],[-.2,.12,.61,-.15],[0,.45,.7,-.2],[.6,.9,.6,-.03]],
+    snap=[[.3,.25,.15,-.3],[.5,.42,.3,.06],[.55,.5,.32,-.02],[.6,.6,.4,-.06],[.68,.72,.45,-.05]],
+    loose=[[.12,.14,.1,-.05],[.16,.26,.18,.03],[.22,.34,.22,0],[.28,.42,.27,-.02],[.34,.48,.3,-.03]])
+HELD=dict(grip=np.array((-.012,.146,.05)),tip=np.array((-.012,.178,.062))) # ball centre, as in pitchgrow/release.js
+def turn(k,a):
+    m=np.eye(3);i,j=[(1,2),(2,0),(0,1)][k];m[i,i]=m[j,j]=np.cos(a);m[i,j]=-np.sin(a);m[j,i]=np.sin(a);return m
+def bones(key): # turn and shift of the palm and of the 15 finger bones
+    out=[(np.eye(3),np.zeros(3))]
+    for f,(a,b,c,o) in enumerate(BENDS[key]):
+        j=HANDS['j'][f].astype(float);q=turn(2,-o) if f else turn(1,-o)@turn(2,-a);at=j[0]
+        for k,fold in enumerate((a if f else 0,b,c)):
+            q=q@turn(0,fold);out.append((q,at-q@j[k]));at=at+q@(j[k+1]-j[k])
+    return np.array([m for m,_ in out]),np.array([d for _,d in out])
+def bent(v,w,key):
+    m,d=bones(key);return np.einsum('ni,ijk,nk->nj',w,m,v)+w@d
+def hand(p):
+    v,t=bent(HANDS['v'].astype(float),HANDS['w'].astype(float),'loose'),HANDS['t'].astype(np.int32)
+    q=p.reshape(-1,3);d=np.asarray(igl.signed_distance(q.astype(float),v,t,sign_type=igl.SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER)[0]).reshape(p.shape[:-1])
+    d=join(d,rod(p,(0,.018,0),(0,.05,.001),.0205,.022),.012)-.0008
+    d=both(d,-(Y(p)-.0125),.003)
+    return cut(d,ball(p,(0,0,0),.0215),.002)
+add('handL',(-.1,.005,-.045),(.08,.225,.1),hand,4200,h=.0013,soft=.0011)
+def poses(part): # the same hand with its fingers bent for every other pose: same triangles, so the page can move from one to the next
+    v,t,w=bent(HANDS['v'].astype(float),HANDS['w'].astype(float),'loose'),HANDS['t'].astype(np.int32),HANDS['w'].astype(float)
+    _,face,on=igl.point_mesh_squared_distance(part.v.astype(float),v,t);a,b,c=(v[t[face,i]] for i in range(3))
+    n=np.cross(b-a,c-a);l=(n**2).sum(1);g=np.clip(np.stack([(np.cross(c-b,on-b)*n).sum(1)/l,(np.cross(a-c,on-c)*n).sum(1)/l],1),0,1);g=np.c_[g,1-g.sum(1)]
+    mine=np.einsum('nk,nkj->nj',g,w[t[face]]);m,d=bones('loose')
+    flat=np.einsum('nij,nj->ni',np.linalg.inv(np.einsum('ni,ijk->njk',mine,m)),part.v-mine@d)
+    for key in('grip','tip','snap'):
+        q=object.__new__(Part);q.name=key+'L';q.t=part.t;q.v=bent(flat,mine,key)
+        if key in HELD: # skin gives way where it presses on the ball
+            r=q.v-HELD[key];l=norm(r);q.v=np.where((l<.0368)[:,None],HELD[key]+r*(.0368/l)[:,None],q.v)
+        e=np.zeros_like(q.v);a,b,c=(q.v[q.t[:,i]] for i in range(3));f=np.cross(b-a,c-a)
+        for i in range(3):np.add.at(e,q.t[:,i],f)
+        q.n=e/np.maximum(norm(e),1e-12)[:,None];yield q
+for part in [p for p in P if p.name=='handL']:P.extend(poses(part))
 # ---------------------------------------------------------------- glove for the left hand: thumb toward -x, pocket toward +z
 def path(p,pts,ra,rb,k=.006):
     n=len(pts)-1;f=None

@@ -1,7 +1,7 @@
 // An articulated drawing figure: rigid parts with their pivots on the measured joint centres and their measured facings.
 import * as T from '../three.js'
+import {fingers} from '../release.js?v=20261229n'
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),{clamp,lerp}=T.MathUtils
-export const GRIP=V(0,.128,.05)
 // The pitcher the parts were modelled on.
 const REST={shoulder:.14,hip:.144,upper:.353,fore:.252,thigh:.457,shank:.477,bulk:Math.sqrt(85.73/1.854),head:.148,tall:1.854,sole:.087,foot:.283}
 const between=(a,b)=>Q().setFromUnitVectors(a,b)
@@ -15,7 +15,7 @@ export function readAxes({axis}){
   return sum.map(v=>V(...v).normalize())
  })
 }
-export async function loadToy(url=new URL('./toy.bin?v=20261229m',import.meta.url)){
+export async function loadToy(url=new URL('./toy.bin?v=20261229n',import.meta.url)){
  const answer=await fetch(url)
  if(!answer.ok)throw Error('figure '+answer.status)
  return unpack(await answer.arrayBuffer())
@@ -57,6 +57,15 @@ export function toyFigure(parent,parts,material){
   for(let i=0;i<p.count;i++){const y=p.getY(i);p.setY(i,y+add*clamp((y-a)/(b-a),0,1)*-1)}
   return g
  }
+ // The hand is one mesh in four finger poses; between two of them every point goes straight.
+ function bend(g,mirror,since){
+  const [from,to,t]=fingers(since),a=geometry(from+'L',mirror).attributes,b=geometry(to+'L',mirror).attributes
+  for(const k of ['position','normal']){
+   const x=a[k].array,y=b[k].array,out=g.attributes[k].array
+   for(let i=0;i<out.length;i++)out[i]=x[i]+(y[i]-x[i])*t
+   g.attributes[k].needsUpdate=true
+  }
+ }
  let paint,shown,lines
  function load(body,right,frames,axes){
   for(const m of [...group.children]){if(m.userData.own)m.geometry.dispose();group.remove(m)}
@@ -75,7 +84,8 @@ export function toyFigure(parent,parts,material){
    const glove=s!==(right?1:0),limb=[wide,1,wide],o={glove,
     delt:mesh(geometry('deltL',m)),upper:mesh(fitted('upperL',m,U-REST.upper,-.17,-REST.upper+.09),true),elbow:mesh(geometry('elbowL',m)),fore:mesh(fitted('foreL',m,F-REST.fore,-.09,-REST.fore+.05),true),wrist:mesh(geometry('wristL',m)),
     hip:mesh(geometry('hipL',m)),thigh:mesh(fitted('thighL',m,L-REST.thigh,-.21,-REST.thigh+.1),true),knee:mesh(geometry('kneeL',m)),shank:mesh(fitted('shankL',m,K-REST.shank,-.1,-REST.shank+.08),true),ankle:mesh(geometry('ankleL',m)),foot:mesh(geometry('footL',m)),toe:mesh(geometry('toeL',m)),
-    hand:glove?mesh(geometry('gloveL',m)):mesh(geometry('handL',m)),grip:glove?null:mesh(geometry('gripL',m))}
+    hand:glove?mesh(geometry('gloveL',m)):mesh(geometry('handL',m).clone(),true)}
+   if(!glove){for(const k of ['position','normal'])o.hand.geometry.attributes[k]=o.hand.geometry.attributes[k].clone();o.hand.frustumCulled=false}
    for(const k of ['elbow','wrist','knee','ankle'])o[k].scale.setScalar(wide)
    for(const k of ['delt','hip'])o[k].scale.set(...limb)
    for(const k of ['upper','fore','thigh','shank'])o[k].scale.set(...limb)
@@ -89,7 +99,7 @@ export function toyFigure(parent,parts,material){
   const set=(m,p,q)=>{m.position.copy(p);m.quaternion.copy(q)}
   const stand=(top,end,line)=>{const y=top.clone().sub(end).normalize(),x=line.clone().addScaledVector(y,-line.dot(y)).normalize();return basis(x,y,x.clone().cross(y))}
   const mid=(a,b,t=.5)=>a.clone().slerp(b,t)
-  paint=(p,q,released)=>{
+  paint=(p,q,since)=>{
    const sh=p[11].clone().lerp(p[12],.5),low=p[23].clone().lerp(p[24],.5),line=lines.get(p)
    const at=(o,turn,x,y,z)=>V(x,y,z).applyQuaternion(turn).add(o)
    const c=at(sh,q.chest,0,body.collar[1]-.022,body.collar[2]*.5-.0095)
@@ -105,7 +115,7 @@ export function toyFigure(parent,parts,material){
    const ears=p[7].clone().lerp(p[8],.5);set(head,ears,q.head)
    const n0=at(c,q.chest,0,.04,-.012),n1=at(ears,q.head,0,-.055,-.014),d=n1.clone().sub(n0),turn=mid(q.chest,q.head)
    set(neck,n0,turn.clone().premultiply(between(UP.clone().applyQuaternion(turn),d.clone().normalize())));neck.scale.set(1,d.length()/.117,1)
-   for(const {o,s,dir,leg,arm0,leg0} of sides){
+   for(const {o,s,m,dir,leg,arm0,leg0} of sides){
     const P=j=>p[j+s],e=line?.[s]??V(1),k=line?.[2+s]??V(1)
     const upper=stand(P(11),P(13),e),fore=stand(P(13),P(15),e),thigh=stand(P(23),P(25),k),shank=stand(P(25),P(27),k)
     const swing=(base,from,rest,to)=>between(from.clone().applyQuaternion(base),to).multiply(base).multiply(rest)
@@ -114,7 +124,7 @@ export function toyFigure(parent,parts,material){
     set(o.elbow,P(13),mid(upper,fore));set(o.fore,P(13),fore)
     const hand=s?q.handR:q.handL
     material.userData.twist.value.setComponent(s,wristTurn(fore,hand,s));set(o.wrist,P(15),fore);set(o.hand,P(15),hand)
-    if(o.grip){set(o.grip,P(15),hand);o.grip.visible=!released;o.hand.visible=!!released}
+    if(!o.glove)bend(o.hand.geometry,m,since)
     set(o.hip,P(23),swing(q.pelvis,leg,leg0,P(25).clone().sub(P(23)).normalize()));set(o.thigh,P(23),thigh)
     set(o.knee,P(25),mid(thigh,shank));set(o.shank,P(25),shank);set(o.ankle,P(27),shank)
     const foot=s?q.footR:q.footL;set(o.foot,P(27),foot);set(o.toe,P(27),foot)
@@ -123,5 +133,5 @@ export function toyFigure(parent,parts,material){
  }
  // Give in-between points the elbow and knee lines between those of two recorded frames.
  const blend=(points,a,b,t)=>{const x=lines?.get(a),y=lines?.get(b);lines?.set(points,x&&y?x.map((v,i)=>v.clone().lerp(y[i],t).normalize()):x)}
- return {group,load,blend,get parts(){return shown},guides(on){material.userData.guides.value=Number(on)},update:(p,q,r)=>paint(p,q,r)}
+ return {group,load,blend,get parts(){return shown},guides(on){material.userData.guides.value=Number(on)},update:(p,q,since=Infinity)=>paint(p,q,since)}
 }

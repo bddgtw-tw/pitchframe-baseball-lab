@@ -21,7 +21,7 @@ for(const pitch of read('obp/index.json').pitches){
  assert.deepEqual(sides.map(o=>o.glove),right?[true,false]:[false,true],pitch.id+' glove hand')
  let before
  frames.forEach((f,i)=>{
-  figure.update(f.points,f.facing,i>pitch.events[3]);count++
+  figure.update(f.points,f.facing,f.time-frames[pitch.events[3]].time);count++
   const turned=(m,q)=>facing=Math.max(facing,m.quaternion.angleTo(q)*deg),at=(m,v)=>place=Math.max(place,m.position.distanceTo(v))
   for(const m of figure.group.children)assert.ok([...m.position.toArray(),...m.quaternion.toArray(),...m.scale.toArray()].every(Number.isFinite))
   turned(chest,f.facing.chest);turned(pelvis,f.facing.pelvis);turned(head,f.facing.head)
@@ -42,3 +42,28 @@ for(const pitch of read('obp/index.json').pitches){
 }
 assert.ok(place<1e-6&&facing<.01&&twist<.01,`${place} m, facing ${facing}, twist ${twist}`)
 console.log('Figure checks passed for '+count+' frames; forearm line moves at most '+(jump*deg).toFixed(0)+'° a frame')
+
+// The example fastball: pads on the ball, a hand that never jumps, and backspin whichever hand throws.
+const {fingers,place:ballAt,spin}=await load('release.js'),{BALL}=await load('measured.js')
+for(const [name,t] of [['gripL',-1],['tipL',0]]){
+ const c=ballAt(t,false),v=parts[name].v,touch={index:0,middle:0,thumb:0}
+ for(let i=0;i<v.length;i+=3){
+  const d=new T.Vector3(v[i],v[i+1],v[i+2]).sub(c),gap=d.length()-BALL
+  assert.ok(gap>-.0005,name+' sinks into the ball')
+  if(gap<.0015){if(d.y>.012)touch[d.x<0?'index':'middle']++;else if(d.z>.01)touch.thumb++}
+ }
+ assert.ok(touch.index>5&&touch.middle>5&&(t===0||touch.thumb>5),name+JSON.stringify(touch))
+}
+for(const right of [true,false]){
+ let last,ball
+ for(let t=-.03;t<.15;t+=.001){
+  const [from,to,k]=fingers(t),a=parts[from+'L'].v,b=parts[to+'L'].v,now=Float32Array.from(a,(x,i)=>x+(b[i]-x)*k)
+  if(last)assert.ok(now.every((x,i)=>Math.abs(x-last[i])<.012),'fingers jump at '+t)
+  last=now
+  if(t<=0){const p=ballAt(t,right);if(ball)assert.ok(p.distanceTo(ball)<.007);ball=p}
+ }
+ // In the hand's frame at release the fingers point up and the palm (+z) faces home: the top of the ball must come back.
+ const before=spin(.01),step=spin(.011).multiply(before.clone().invert()),top=new T.Vector3(0,1,0).applyQuaternion(step)
+ assert.ok(top.z<-.05&&Math.abs(top.x)<1e-6,'no backspin')
+}
+console.log('Fastball release checks passed')

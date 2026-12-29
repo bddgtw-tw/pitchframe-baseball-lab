@@ -22,7 +22,7 @@ for(const pitch of list.pitches){
  const parts=figure.group.children.filter(o=>o.isMesh).slice(-20)
  let place=0,facing=0,limb=0,last
  frames.forEach((f,i)=>{
-  figure.update(f.points,f.facing,ball.released(f));ball.update(f)
+  figure.update(f.points,f.facing,ball.since(f)>0);ball.update(f)
   for(const s of [0,1]){
    const own=parts.slice(s*10,s*10+10)
    for(const [k,j] of [[0,11],[2,13],[4,15],[5,23],[7,25],[9,27]])place=Math.max(place,own[k].position.distanceTo(f.points[j+s]))
