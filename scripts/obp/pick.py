@@ -8,7 +8,8 @@ Driveline does not grade pitches, so the score is ours. Seven parts, 0 to 1 each
   cog    15  top forward speed of the centre of mass     only this dataset: partial r .26 with ball speed
   load   15  low elbow and shoulder torque for mass, height and ball speed
   stride 10  stride in body heights                      mixed in the literature, partial r .21 here
-  trunk  10  forward trunk tilt at release               faster ball (review, PMC7047480)
+  trunk  10  forward trunk tilt at release (Driveline's chest frame, not the hip-to-shoulder line the page draws)
+                                                         faster ball (review, PMC7047480)
   order  10  pelvis reaches its top turning speed before the trunk (evidence on ball speed and load is mixed)
 Except for `order`, a part is the share of pitchers (one vote each) below this pitch, and it stops growing at 80 %:
 going to an extreme earns nothing. Ball speed is not part of the score.
@@ -20,11 +21,13 @@ from pathlib import Path
 import numpy as np, pandas as pd
 SRC, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 WEIGHT = dict(sep=20, knee=20, cog=15, load=15, stride=10, trunk=10, order=10)
-SAY = dict(sep='髖肩分離大', knee='前膝撐得住', cog='重心推進快', load='手臂負擔低', stride='步幅大', trunk='軀幹前傾夠')
+# Neutral words for what a pitch has more of than most: the score ranks a mix of traits, it does not grade good form.
+SAY = dict(sep='髖肩分離大', knee='前膝蹬直幅度大', cog='重心最快速度高', load='校正後手臂力矩低', stride='步幅大', trunk='胸廓前傾大')
 FINISH, STEADY, FULL = '2981_3', 300, .8
 index = json.loads((OUT / 'index.json').read_text())
 q = pd.DataFrame(index['pitches']).set_index('id')
-poi = pd.read_csv(SRC / 'poi_metrics.csv').set_index('session_pitch').loc[q.index]
+poi_all = pd.read_csv(SRC / 'poi_metrics.csv').set_index('session_pitch')
+poi = poi_all.loc[q.index]
 meta = pd.read_csv(SRC / 'metadata.csv').set_index('session_pitch').loc[q.index]
 
 
@@ -61,11 +64,12 @@ rows = {p['id']: p for p in index['pitches']}
 
 def why(sp):
     p = part.loc[sp, list(SAY)]
-    if (p > .97).all(): return '各項都高'
+    if (p > .97).all(): return '六項都排前段'
     return '・'.join(SAY[k] for k in sorted(SAY, key=lambda k: (-min(p[k], .98), -WEIGHT[k]))[:2])
 
 
-keep = lambda sp: {k: v for k, v in rows[sp].items() if k not in ('look', 'group', 'late')}
+# The page draws its own hip-to-shoulder lean (metrics.trunk); the score uses Driveline's chest-frame tilt, shown beside it as `tilt`.
+keep = lambda sp: {k: v for k, v in rows[sp].items() if k not in ('look', 'group', 'late')} | {'tilt': round(float(poi_all.loc[sp].torso_anterior_tilt_br), 1)}
 picks = []
 for hand in '右左':
     best = q[q.pool & (q.hand == hand)].sort_values('score', ascending=False)
@@ -75,4 +79,5 @@ for hand in '右左':
         print(hand, sp, p.user, p.speed, p.angle, f'PR {int(p.pr)} (both hands {int(p.both)}) after {p.after:.2f}', picks[-1]['why'])
 picks.append(keep(FINISH) | {'why': '收尾完整', 'finish': True})
 if '--repeat' not in sys.argv:
-    (OUT / 'picks.json').write_text(json.dumps(dict(ranked=index['ranked'], norms=index['norms'], pitches=picks), ensure_ascii=False, separators=(',', ':')))
+    norms = index['norms'] | {'tilt': [round(float(v), 1) for v in poi_all.torso_anterior_tilt_br.quantile([.25, .75])]}
+    (OUT / 'picks.json').write_text(json.dumps(dict(ranked=index['ranked'], norms=norms, pitches=picks), ensure_ascii=False, separators=(',', ':')))

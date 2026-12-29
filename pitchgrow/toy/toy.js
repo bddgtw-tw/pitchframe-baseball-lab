@@ -15,7 +15,7 @@ export function readAxes({axis}){
   return sum.map(v=>V(...v).normalize())
  })
 }
-export async function loadToy(url=new URL('./toy.bin?v=20261229k',import.meta.url)){
+export async function loadToy(url=new URL('./toy.bin?v=20261229m',import.meta.url)){
  const answer=await fetch(url)
  if(!answer.ok)throw Error('figure '+answer.status)
  return unpack(await answer.arrayBuffer())

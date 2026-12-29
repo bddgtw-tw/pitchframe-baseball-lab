@@ -36,7 +36,7 @@ export function measure(step,frames,pitch){
   // Laid back is counted from the forearm pointing ahead, over the top.
   const ahead=level(V(0,0,1).applyQuaternion(frame.facing.chest)),way=Math.sign(ahead.clone().cross(up).dot(axis))||1,start=turn(arm,axis,-way*m.layback)
   const rods=[[elbow,elbow.clone().addScaledVector(start,.3)],[elbow,elbow.clone().addScaledVector(arm,.3)]]
-  add('手臂後仰 '+Math.round(m.layback)+'°',rods,sector(elbow,start,axis,way*m.layback,.2,rods))
+  add('肩外旋 '+Math.round(m.layback)+'°',rods,sector(elbow,start,axis,way*m.layback,.2,rods))
  }else if(step===3){
   const root=p[23].clone().lerp(p[24],.5),lean=p[11].clone().lerp(p[12],.5).sub(root).setZ(0).normalize(),up=V(0,1,0)
   const rods=[[root,root.clone().addScaledVector(up,.62)],[root,root.clone().addScaledVector(lean,.62)]]
@@ -44,7 +44,7 @@ export function measure(step,frames,pitch){
   // The thigh now, and where it stood against the same shin when the foot landed.
   const shin=foot.clone().sub(knee).normalize(),thigh=hip.clone().sub(knee).normalize(),axis=thigh.clone().cross(shin).normalize(),then=turn(thigh,axis,m.knee)
   const more=[[knee,knee.clone().addScaledVector(thigh,.4)],[knee,knee.clone().addScaledVector(then,.4)]]
-  add((m.knee<0?'前膝再彎 ':'前膝伸直 ')+Math.abs(Math.round(m.knee))+'°',more,sector(knee,then,axis,-m.knee,.33,more))
+  add((m.knee<0?'前膝再彎 ':'前膝蹬直 ')+Math.abs(Math.round(m.knee))+'°',more,sector(knee,then,axis,-m.knee,.33,more))
  }
  return out
 }

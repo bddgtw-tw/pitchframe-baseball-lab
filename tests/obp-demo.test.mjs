@@ -149,6 +149,7 @@ for(const pick of picks){
  const full=list.pitches.find(p=>p.id===pick.id)
  for(const key of ['user','hand','speed','angle','rank','events','metrics'])assert.deepEqual(pick[key],full[key])
  assert.ok(pick.why)
+ assert.ok(Number.isFinite(pick.tilt),pick.id+' has no chest-frame trunk tilt') // shown beside the drawn hip-to-shoulder lean
  for(const file of ['thumbs/'+pick.id+'.webp','motion/'+pick.id+'.json'])assert.ok(fs.existsSync(path.join(dir,'obp',file)),file)
 }
 console.log('short list: '+picks.length+' pitches')
