@@ -140,6 +140,11 @@ console.log('Key moment checks passed for '+checked+' arcs')
 // The short list on the page: every pitch is in the full data, unchanged, with its picture and movement data.
 const picks=read('picks.json').pitches
 assert.equal(new Set(picks.map(p=>p.user)).size,picks.length)
+for(const hand of ['左','右']){
+ const own=picks.filter(p=>p.hand===hand&&!p.finish)
+ assert.equal(own.length,10)
+ assert.ok(own.every((p,i)=>p.pr>=0&&p.pr<=99&&(!i||p.pr<=own[i-1].pr)))
+}
 for(const pick of picks){
  const full=list.pitches.find(p=>p.id===pick.id)
  for(const key of ['user','hand','speed','angle','rank','events','metrics'])assert.deepEqual(pick[key],full[key])

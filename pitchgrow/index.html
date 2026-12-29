@@ -66,8 +66,9 @@ dialog header{position:sticky;top:0;z-index:2;margin:0 -16px;padding:10px 16px;b
 dialog header button{min-width:46px;height:46px;padding:0 13px;font-size:15px}
 dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}.grid p{grid-column:span 2;align-self:center;margin:0 6px;font-size:14px;color:#b9c6da}dialog h3{font-size:16px;margin:18px 0 8px}
-.card{display:flex;flex-direction:column;align-items:center;padding:0 2px 8px;line-height:1.3;overflow:hidden}.card img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}.card b{font-size:17px}.card span{font-size:14px;font-weight:500}.card small{font-size:12px}.card em{font-style:normal;font-size:13px;color:var(--lime);margin-top:2px}.card[aria-pressed=true] small,.card[aria-pressed=true] em{color:var(--ink)}
-.rules{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 12px}.rules b{font-size:14px;color:var(--lime);font-weight:650}#pitch img{width:44px;height:44px;flex:none;margin:0 -4px}
+.card{position:relative;display:flex;flex-direction:column;align-items:center;padding:0 2px 8px;line-height:1.3;overflow:hidden}.card img{width:100%;height:auto;aspect-ratio:1;object-fit:cover}.card strong{font-size:24px;line-height:1.1}.card strong small{font-size:13px;font-weight:600}.card .top{color:var(--lime)}.card b{font-size:15px}.card i{font-style:normal;font-size:13px;font-weight:500;color:inherit}.card em{font-style:normal;font-size:13px;color:#b9c6da;margin-top:3px;display:flex;flex-direction:column}.card u{position:absolute;top:6px;right:6px;text-decoration:none;font-size:12px;line-height:1;padding:3px 5px;border-radius:6px;background:#0c1019d0;color:#ffd08a}.card.left u{right:auto;left:6px}.card[aria-pressed=true] :is(strong,strong small,em){color:var(--ink)}
+.tabs{flex:1;display:flex;gap:6px}.tabs button{flex:1;font-size:17px!important}
+.rules{margin:0 0 10px;font-size:14px;color:#b9c6da}#pitch img{width:44px;height:44px;flex:none;margin:0 -4px}
 #info small{display:block}#info h3{font-size:15px;margin:16px 0 4px}
 .key{display:flex;gap:18px;margin:12px 0}.key span{display:flex;align-items:center;gap:7px;font-size:14px}.key svg{width:44px;height:14px;stroke:#ff9a4d;stroke-width:4}
 @media(min-width:760px),(orientation:landscape){
@@ -119,15 +120,14 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}
 <small>白線是重心，由 Driveline 依體節模型計算，不是直接量到。紫色是往本壘的前進，青色是高度。點人物的關節可以看它的軌跡。順序圖每條線都以自己的最快速度為頂點，圓點越早代表越早到最快。步幅、髖肩分離、手臂後仰與前膝伸直是 Driveline 公布的數值，弧線照數值畫，和肢體可能略有出入。抬腿與軀幹前傾由關節位置計算。</small>
 <p><a href="compare.html">雙片比較與量角 ↗</a></p>
 <small>人偶身上的黑線跟著身體轉：胸口、腹部和骨盆的橫線錯開，就是上下半身的扭轉。前臂的直線從手肘順著轉到手掌正面，中間是推算的。小腿的直線跟著膝蓋轉。</small>
-<h3>推薦的球怎麼挑</h3>
-<small>Driveline 沒有標示哪一球最正確，這是我們依他們的數據訂的規則，不是 Driveline 認證，也不是標準答案。411 球先排除資料不全或標記有問題的 19 球，再留下同時符合四項的球：<br>
-1. 骨長、標記點與手肘關節的量測，比一半以上的球穩定。<br>
-2. 骨盆先轉到最快，軀幹接著跟上。手肘、肩膀在後，這點每一球都做到。<br>
-3. 步幅、髖肩分離、手臂後仰、軀幹前傾、前膝伸直、手肘彎曲、手臂抬高，七項至少六項落在這批投手中間的 80%。<br>
-4. 依體重、身高與球速推算後，手肘與肩膀的力矩都低於一半以上的球。力矩低不等於不會受傷。<br>
-同一位投手取放球後錄得最長的一球。臂位依 Driveline 的臂角分：低於 35° 是低臂位，50° 以上是高臂位。縮圖都是放球瞬間、從本壘看過去、同一比例。</small>
+<h3>姿勢 PR 怎麼算</h3>
+<small>Driveline 沒有替投球打分數。這是我們用他們的數據訂的姿勢分數，不是 Driveline 認證，也不是標準答案。球速不計分。<br>
+滿分 100：髖肩分離 20、前膝在落地到放球之間伸直 20、重心往前最快速度 15、手臂負擔低 15、步幅 10、放球時軀幹前傾 10、骨盆比軀幹先轉到最快 10。除了最後一項，每項看贏過多少投手，贏過 80% 就滿分，再極端也不加分。手臂負擔是手肘與肩膀的力矩，已依體重、身高與球速校正；負擔低不等於不會受傷。<br>
+前膝伸直、髖肩分離、軀幹前傾與球速有關，有研究支持，但關聯不強。重心速度與步幅的依據主要是這批數據。權重是我們的判斷，換一種權重，名次會變。<br>
+PR 是贏過多少同樣投球手的球：PR 95 表示分數高於 95% 的球。只比量測夠穩的球，右投 212 球、65 位投手，左投 59 球、18 位投手。每位投手只取最高分的一球，左右投各 10 球。左投球數少，PR 95 以上只有 2 球，其餘依分數往下補。<br>
+「收尾短」是放球後錄不到 0.2 秒。臂位依 Driveline 的臂角分：低於 35° 是低臂位，50° 以上是高臂位。縮圖都是放球瞬間、從本壘看過去、同一比例。</small>
 <h3>Driveline 示範來源與使用限制</h3>
-<small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。選球只放推薦的 9 球，從 411 球裡挑出，每位投手一球。播放到最後會放慢停住，姿勢與時間仍是原始紀錄。<br>
+<small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。選球只放左右投各 10 球，另加一球看收尾。播放到最後會放慢停住，姿勢與時間仍是原始紀錄。<br>
 實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，上臂與大腿的扭轉（手肘、膝蓋兩側的標記點），關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：人偶外形與粗細、脊椎彎曲、手指握法、手套的形狀與開合、棒球位置與飛行路線（只有球速是實測）。資料裡沒有球，也沒有球的轉動。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
 投手為 18 到 28 歲，數字是他們的實際動作，不是兒童的標準，也不是評分。<br>
 動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small>

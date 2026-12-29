@@ -425,8 +425,8 @@ async function loadPitch(selected){
   $('source').hidden=video.hidden=true
   $('demo').hidden=true
   $('events').hidden=$('lesson').hidden=false
-  $('pitch').innerHTML=picture(sample)+'<b>'+slot(sample)+'</b><b>'+sample.speed+'<small> mph</small></b>'
-  $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投，'+slot(sample)+'，'+sample.speed+' mph')
+  $('pitch').innerHTML=picture(sample)+'<b>'+(sample.finish?'看收尾':'PR '+sample.pr)+'</b><b>'+slot(sample)+' '+sample.speed+'<small> mph</small></b>'
+  $('pitch').setAttribute('aria-label','選球，現在是'+(sample.finish?'':'PR '+sample.pr+'，')+sample.hand+'投，'+slot(sample)+'，'+sample.speed+' mph')
   $('pitchname').textContent='投手 '+sample.user
   $('progress').value=0
   $('fit').textContent=''
