@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {shape,oval,sculpt,align} from './avatar.js?v=20261229f'
+import {shape,oval,sculpt,align} from './avatar.js?v=20261229h'
 // Body for the motion-capture demos. Joints sit on Driveline's joint centres and every rigid part takes its
 // measured facing, so nothing about the pose is guessed. Joint widths come from the pitcher's own markers.
 // Muscle girth is not measured: it follows body mass and height.

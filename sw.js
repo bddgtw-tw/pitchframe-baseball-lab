@@ -4,7 +4,7 @@
  * - 程式與模型：快取優先。第一次用 AI 時載入的模型會留在手機，球場沒訊號也能分析
  * 發新版時改 VERSION，舊快取會在啟用時清掉。
  */
-const VERSION = 'pf-2026-12-29-6';
+const VERSION = 'pf-2026-12-29-8';
 const CACHE = `pitchframe-${VERSION}`;
 const SHELL = ['./', './index.html', './pose.js', './pitchframe_events.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './assets/pitchframe-preview.png'];
@@ -31,11 +31,13 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(request);
-        const cache = await caches.open(CACHE);
-        cache.put('./index.html', fresh.clone());
+        // Keep a copy without waiting for it: right after an update the storage can still be busy, and the page must not
+        // wait for that. Each page keeps its own copy, so opening PitchGrow does not replace PitchFrame's.
+        const copy = fresh.clone();
+        event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {}));
         return fresh;
       } catch (_) {
-        return (await caches.match('./index.html')) || Response.error();
+        return (await caches.match(request, { ignoreSearch: true })) || (await caches.match('./index.html')) || Response.error();
       }
     })());
     return;

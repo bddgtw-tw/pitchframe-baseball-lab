@@ -3,7 +3,7 @@
 const LIMBS=[[1,2],[7,8],[1,7],[2,8],[1,3],[3,5],[2,4],[4,6],[7,9],[9,11],[8,10],[10,12]] // positions in LOOK, see build.py
 const svg=(box,inner)=>'<svg viewBox="'+box+'" aria-hidden="true">'+inner+'</svg>'
 // A stick figure from flat [x, y] points, y up. The throwing arm stands out.
-export function outline(points,right){
+function outline(points,right){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),arm=right?[6,7]:[4,5]
  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys)+22,side=Math.max(w,h)+14
  const x=(Math.max(...xs)+Math.min(...xs)-side)/2,y=-(Math.max(...ys)+22+Math.min(...ys)+side)/2
@@ -52,7 +52,7 @@ export function createPicker(dialog,pitches,choose){
    const some=pool.filter(o.test)
    if(!some.length)continue
    const b=button('option','',f.name+' '+(o.text||o.say)+'，'+some.length+' 球',()=>{picked.get(f)===o?picked.delete(f):picked.set(f,o);user=null;render()})
-   b.innerHTML=(f.figure?face(some.reduce((a,p)=>p.rank<a.rank?p:a)):o.icon??'')+(o.text?'<b>'+o.text+'</b>':'')+'<i>'+some.length+'</i>'
+   b.innerHTML=(f.figure?face(some.reduce((a,p)=>p.rank<a.rank?p:a)):o.icon??'')+'<b>'+(o.text||o.say)+'</b>'+'<i>'+some.length+'</i>'
    b.setAttribute('aria-pressed',String(picked.get(f)===o))
    line.append(b)
   }
@@ -68,11 +68,11 @@ export function createPicker(dialog,pitches,choose){
   const top=dialog.scrollTop,found=left().sort(sorts[sort][1]),people=new Map()
   for(const p of found)people.set(p.user,[...(people.get(p.user)??[]),p])
   const head=el('header','','<strong>'+found.length+'<small> 球</small> '+people.size+'<small> 位投手</small></strong>')
-  const extra=button('',svg('0 0 24 24','<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'),'更多條件',()=>{open=!open;render()})
+  const extra=button('','更多','更多條件',()=>{open=!open;render()})
   extra.id='extra'
   extra.setAttribute('aria-expanded',String(open))
   head.append(extra)
-  if(picked.size)head.append(button('','↺','清除條件',()=>{picked.clear();user=null;render()}))
+  if(picked.size)head.append(button('','清除','清除條件',()=>{picked.clear();user=null;render()}))
   head.append(button('','✕','關閉',()=>dialog.close()))
   const filters=el('section','filters')
   filters.append(...main.map(row))

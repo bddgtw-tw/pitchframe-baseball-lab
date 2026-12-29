@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {createMound,groundLevel,heightAt} from './mound.js?v=20261229f'
+import {createMound,groundLevel,heightAt} from './mound.js?v=20261229h'
 
 function matTexture(showDirection){
  const canvas=document.createElement('canvas')
@@ -123,5 +123,6 @@ export function createFloor(body){
   })
  }
  update.group=parent
+ update.ground=[floor,shape.ramp]
  return update
 }

@@ -113,3 +113,27 @@ assert.ok(fastest<4&&jerk<25)
  for(const [name,v] of Object.entries(off)){v.sort((a,b)=>a-b);console.log(name+' drawn vs dataset: median '+v[v.length>>1].toFixed(1)+'°, max '+v.at(-1).toFixed(1)+'°')}
  assert.ok(off.elbow.at(-1)<6&&off.trunk.at(-1)<.5)
 }
+
+await import('./athlete.test.mjs')
+
+// Key moments: each arc spans exactly the number written beside it. Motion files match their pitch.
+const {measure}=await load('marks.js')
+let checked=0
+for(const pitch of list.pitches){
+ const frames=readFrames(read(pitch.id+'.json')),motion=read('motion/'+pitch.id+'.json')
+ for(const k of ['mass','pace','spin'])assert.ok(motion[k].length===frames.length&&motion[k].flat().every(Number.isFinite),pitch.id+' '+k)
+ frames.forEach((f,i)=>{ // the centre of mass stays inside the trunk or close to it
+  const mid=f.points[23].clone().lerp(f.points[24],.5),mass=new T.Vector3(...motion.mass[i]).multiplyScalar(.001)
+  assert.ok(mass.distanceTo(mid)<.4,pitch.id+' centre of mass')
+ })
+ for(const step of [0,1,2,3])for(const {text,rods,spot} of measure(step,frames,pitch)){
+  assert.ok(Number.isFinite(spot.lengthSq())&&rods.flat().every(p=>Number.isFinite(p.lengthSq())),pitch.id+text)
+  if(text.startsWith('步幅')){assert.ok(Math.abs(rods[0][0].distanceTo(rods[0][1])-pitch.metrics.stride*pitch.cm/1e4)<1e-6);continue}
+  const wide=text.startsWith('髖肩'),centre=wide?rods[0][0].clone().lerp(rods[0][1],.5):rods[0][0]
+  const arc=rods.slice(wide?2:2).filter(([a,b])=>Math.abs(a.distanceTo(centre)-b.distanceTo(centre))<1e-6&&!(wide&&a.distanceTo(b)>.5))
+  const sum=arc.reduce((s,[a,b])=>s+a.clone().sub(centre).angleTo(b.clone().sub(centre))*deg,0)
+  assert.ok(Math.abs(sum-parseFloat(text.match(/[\d.]+/)[0]))<.51,pitch.id+' '+text+' drawn '+sum)
+  checked++
+ }
+}
+console.log('Key moment checks passed for '+checked+' arcs')

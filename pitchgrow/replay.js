@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229f'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229h'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,60 +6,72 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {createLens} from './lens.js?v=20261229f'
+import {createLens} from './lens.js?v=20261229h'
 const lens=createLens()
 const body=new T.Group()
-scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
+const sky=new T.HemisphereLight(0xffffff,0x648392,2)
+scene.add(body,sky)
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229f'
-import {skeleton} from './skeleton.js?v=20261229f'
+import {mannequin,demo,standing} from './avatar.js?v=20261229h'
+import {skeleton} from './skeleton.js?v=20261229h'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229f'
-import {createBall} from './ball.js?v=20261229f'
-import {createMarks} from './marks.js?v=20261229f'
-import {createPicker,outline} from './picker.js?v=20261229f'
-import {lesson,stepAt} from './lesson.js?v=20261229f'
+import {measuredFigure,readFrames} from './measured.js?v=20261229h'
+import {createBall} from './ball.js?v=20261229h'
+import {createMarks} from './marks.js?v=20261229h'
+import {createPicker} from './picker.js?v=20261229h'
+import {createMotion,createCharts} from './motion.js?v=20261229h'
+import {createLayers} from './layers.js?v=20261229h'
+import {lesson,stepAt} from './lesson.js?v=20261229h'
+import {athleteFigure,loadAthlete,readAxes,GRIP} from './athlete/athlete.js?v=20261229h'
+import {twoTone,studio} from './athlete/look.js?v=20261229h'
 const measured=measuredFigure(figure),ball=createBall(body)
+let athlete,arriving
+// The body is one download for all pitches. If it fails the simple figure stands in, and the next pitch tries again.
+const fetchAthlete=()=>arriving??=loadAthlete().catch(()=>{arriving=null})
 let teach
 const overlay=skeleton(body)
 const marks=createMarks(body,$('stage'))
-const layers=[figure,overlay.dots,overlay.links,ball.trail]
-const controls=[...document.querySelectorAll('#layers button')]
-function applyLayers(){
- layers.forEach((layer,i)=>layer.visible=controls[i].getAttribute('aria-pressed')==='true')
- $('legend').hidden=!overlay.dots.visible
+const motion=createMotion(body,$('stage')),charts=createCharts($('charts'),i=>step(i))
+let moving=null // centre of mass and speeds of the pitch shown
+const still=()=>!playing&&sample.events.indexOf(index)>0
+const layers=createLayers($('layers'),$('tune'),on=>{
+ figure.visible=on.body
+ overlay.dots.visible=on.dots
+ overlay.links.visible=on.links
+ ball.carried.visible=on.hand
+ ball.flown.visible=on.fly
+ $('legend').hidden=!on.dots
+ marks.group.visible=on.angle
+ $('stage').classList.toggle('plain',!on.angle)
+ motion.show(on)
+ charts.show(on)
+ if(on.mass||on.speed||on.order)fetchMotion()
  draw()
-}
-controls.forEach((button,i)=>button.onclick=()=>{
- button.setAttribute('aria-pressed',String(!layers[i].visible))
- if(controls.every(b=>b.getAttribute('aria-pressed')==='false')){
-  const defaults=i===0?[1,2]:[0]
-  defaults.forEach(j=>controls[j].setAttribute('aria-pressed','true'))
- }
- applyLayers()
 })
-import {groundLevel} from './mound.js?v=20261229f'
-import {createViews,subject} from './views.js?v=20261229f'
-import {createFloor} from './floor.js?v=20261229f'
+import {groundLevel} from './mound.js?v=20261229h'
+import {createViews,subject} from './views.js?v=20261229h'
+import {createFloor} from './floor.js?v=20261229h'
 const updateFloor=createFloor(body)
+const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
-applyLayers()
 function draw(){
  updateFloor.group.visible=body.rotation.x>-.01 // the ground must not hide a view from below
  if(!renderer||!canvas.clientWidth)return
  body.position.copy(shown.track[index]??shown.track[0])
  if(part&&shown.track[index+1])body.position.lerp(shown.track[index+1],part)
+ light.aim(body.position)
  body.position.applyEuler(body.rotation).negate() // the camera travels with the pitcher
  body.updateMatrixWorld()
  lens.camera.updateMatrixWorld()
- marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
+ marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight,[[canvas.clientWidth-96,0,canvas.clientWidth,58],[0,0,180,42]])
+ motion.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
  renderer.render(scene,lens.camera)
 }
 // One size for the whole motion, so nothing leaves the picture or changes scale while it plays.
@@ -86,10 +98,19 @@ const angles=createViews($('views'),$('viewnote'),$('lenses'),(angle,focal)=>{
 let lastPointer
 const fingers=new Map() // two of them pinch
 const spread=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);lastPointer=e}
-canvas.onpointerup=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);lastPointer=[...fingers.values()][0]}
+let tap=null // a press that has not moved yet
+canvas.onpointerdown=e=>{tap=fingers.size?null:e;canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);lastPointer=e}
+canvas.onpointerup=canvas.onpointercancel=e=>{
+ if(e.type==='pointerup'&&tap&&sample&&!playing){
+  const chosen=motion.pick(e.offsetX,e.offsetY,index,lens.camera,canvas.clientWidth,canvas.clientHeight)
+  if(chosen!==null){motion.update(index,still());layers.set('joint',chosen)}
+ }
+ tap=null
+ fingers.delete(e.pointerId);lastPointer=[...fingers.values()][0]}
 canvas.onpointermove=e=>{
  if(!lastPointer||!fingers.has(e.pointerId))return
+ if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<6)return
+ tap=null
  if(fingers.size===2){
   const before=spread()
   fingers.set(e.pointerId,e)
@@ -110,10 +131,12 @@ function pose(points,frame){
  if(!points)return draw()
  const recorded=!!frame?.facing
  wooden.visible=!recorded
- measured.group.visible=recorded
+ measured.group.visible=recorded&&!athlete
+ if(athlete)athlete.group.visible=recorded
+ if(renderer)light.use(recorded&&!!athlete,renderer)
  if(!recorded)ball.group.visible=false
  if(recorded){
-  measured.update(points,frame.facing,ball.released(frame))
+  ;(athlete??measured).update(points,frame.facing,ball.released(frame))
   ball.update(frame)
  }else paint(points)
  overlay.update(points)
@@ -153,7 +176,8 @@ function display(i){
  part=0
  pose(frame.points,frame)
  if(sample)showLesson()
- marks.show(sample&&!playing?steps.indexOf(index):-1,frame.points,sample)
+ if(sample){motion.update(index,still());charts.place(index)}
+ marks.show(sample&&!playing?sample.events.indexOf(index):-1,frames,sample)
  if(!playing)draw()
  if(frame.filled)$('hint').textContent='補格推估 · 請對照原片'
  else if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
@@ -219,6 +243,8 @@ $('play').onclick=()=>{
  if(resting||index===frames.length-1)display(0)
  resting=false
  mark(true)
+ motion.update(index,false)
+ marks.show(-1) // numbers only on a key moment that stands still
  // The recordings start and stop close to the pitch, so hold the first pose for a moment; the last one stays.
  let time=frames[index].time-(sample&&index===0?HOLD*Number($('speed').value):0)
  let last=performance.now()
@@ -270,7 +296,10 @@ $('file').onchange=async e=>{
  $('events').hidden=$('lesson').hidden=true
  $('pitch').innerHTML='<b>影片</b>'
  $('stage').removeAttribute('aria-busy')
- controls[3].hidden=true
+ layers.recorded(false)
+ moving=null
+ motion.clear()
+ charts.clear()
  marks.show(-1)
  ball.clear()
  $('facts').textContent=''
@@ -350,6 +379,22 @@ $('file').onchange=async e=>{
  }
 }
 
+// A small second file, only read when a layer needs it.
+async function fetchMotion(){
+ const pitch=sample
+ if(!pitch||moving===pitch.id)return
+ moving=pitch.id
+ try{
+  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229h')).json()
+  if(sample!==pitch)return
+  motion.load(frames,data,pitch,frames[0].mound)
+  charts.load(frames,data,pitch)
+  motion.update(index,still())
+  charts.place(index)
+  motion.show(layers.on)
+  draw()
+ }catch{if(moving===pitch.id)moving=null}
+}
 let samples=[],ranked=0,picker
 async function loadPitch(selected){
  job?.abort()
@@ -359,16 +404,21 @@ async function loadPitch(selected){
  $('stage').setAttribute('aria-busy','true')
  $('status').textContent=''
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229f',{signal})
+  const waiting=fetchAthlete()
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229h',{signal})
   const data=await response.json()
+  const asset=await waiting
   if(signal.aborted)return
   setup()
+  if(asset)athlete??=athleteFigure(figure,asset,twoTone())
   sample=selected
   frames=readFrames(data)
   for(const frame of frames)frame.mound=data.mound
   steps=[...sample.events,frames.findIndex(f=>f.time>=frames[sample.events[3]].time+.06)]
-  measured.load(data.body,sample.hand==='右')
-  ball.load(frames,sample.events[0],sample.events[3],sample.hand==='右',data.plate,sample.speed)
+  const right=sample.hand==='右'
+  if(athlete)athlete.load(data.body,right,frames,readAxes(data))
+  else measured.load(data.body,right)
+  ball.load(frames,sample.events[0],sample.events[3],right,data.plate,sample.speed,athlete?GRIP:undefined)
   $('panel').hidden=false
   $('transport').hidden=false
   $('source').hidden=video.hidden=true
@@ -376,33 +426,38 @@ async function loadPitch(selected){
   $('events').hidden=$('lesson').hidden=false
   $('pitch').innerHTML=picker.face(sample)+'<b>'+sample.speed+'<small> mph</small></b><b>'+sample.angle+'°</b>'
   $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投 '+sample.speed+' mph，臂角 '+sample.angle+'°')
-  // Each phase button shows this pitch's own pose at that moment, seen from third base.
-  $('events').querySelectorAll('button').forEach((b,i)=>{
-   const {points}=frames[i<4?sample.events[i]:frames.length-1],hip=points[23]
-   b.innerHTML=outline([0,11,12,13,14,15,16,23,24,25,26,27,28].map(j=>[Math.round((points[j].x-hip.x)*100),Math.round((points[j].y-hip.y)*100)]),sample.hand==='右')
-  })
   $('pitchname').textContent='投手 '+sample.user
   $('progress').value=0
   $('fit').textContent=''
   $('status').textContent=''
   $('facts').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 放球後 '+sample.after.toFixed(2)+' 秒 · 量測 '+sample.rank+'/'+ranked
   $('slope').textContent='投手丘坡度 '+data.mound.slope.toFixed(1)+'°（實測）'
-  controls[3].hidden=false
+  moving=null
+  motion.load(frames,null,sample,data.mound)
+  charts.clear()
+  layers.recorded(true)
   timeline.max=frames.length-1
   shown=subject(frames,groundLevel(data.mound)-.05)
   angles.use('pitch')
   resize()
   resting=true
   display(sample.events[0])
+  layers.show()
  }catch(error){
-  if(!signal.aborted)$('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+  if(!signal.aborted){
+   $('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+   if(!frames.length)wooden.visible=true
+   draw()
+  }
  }finally{
   if(job.signal===signal)$('stage').removeAttribute('aria-busy')
  }
 }
 async function initSamples(){
+ wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
+ draw()
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229f')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229h')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
@@ -410,10 +465,15 @@ async function initSamples(){
   $('pitch').onclick=()=>picker.open(sample?.id)
   if(!job)loadPitch(samples[0])
  }catch{
-  if(!job)$('status').textContent='無法讀取示範清單，仍可匯入影片。'
+  if(!job){
+   $('status').textContent='無法讀取示範清單，仍可匯入影片。'
+   wooden.visible=true
+   draw()
+  }
  }
 }
 $('events').querySelectorAll('button').forEach((button,i)=>{
  button.onclick=()=>step(sample.events[i]??frames.length-1) // the finish is where the recording ends
 })
+layers.show()
 initSamples()
