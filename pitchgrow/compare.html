@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; connect-src 'self' blob:; style-src 'unsafe-inline'; media-src blob:; img-src data:">
+<title>PitchGrow · 球員姿勢分析</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:20px 14px 60px;background:#f2f5ef;color:#143e36;font:16px/1.6 system-ui}header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between}b{font:italic 900 25px Arial;letter-spacing:-1px}b span{color:#328461}small,summary{color:#48665b}h1{font-size:29px;margin:24px 0 4px}p{margin:6px 0 14px}section{background:white;border-radius:20px;padding:16px;margin:14px 0;box-shadow:0 3px 12px #164a3010}h2{font-size:19px;margin:0 0 12px}button,select,input,textarea,.pick{font:inherit;border:1px solid #cedbd3;border-radius:12px;padding:9px;color:inherit;background:#fff;min-height:45px;max-width:100%}button,.pick,summary{cursor:pointer;font-weight:600}button:active,.primary{background:#12493d;color:white}.pick{display:block;text-align:center;background:#ccf574;border:0}input[type=file]{position:absolute;width:1px;height:1px;opacity:0;min-height:0;padding:0}.pick:focus-within{outline:3px solid #ffbd43}.row>*{flex:auto}input,textarea{width:100%;accent-color:#186852}label{display:block}#clips{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:14px}article{background:#123d34;color:white;padding:14px;border-radius:20px}article button,article select{color:#143e36;font-size:14px}article .row{margin:9px 0}video{width:100%;display:block;max-height:55vh;background:black}output{font-variant-numeric:tabular-nums}canvas{display:block;width:100%;touch-action:none}canvas[hidden],video[hidden]{display:none}#advice{background:#e5f4dc;border-radius:12px;padding:12px}#history div{padding:12px 0;border-top:1px solid #ddd;overflow-wrap:anywhere}strong{color:#a43b20}#profile{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#status{color:#983823}
+article,#profile>*{min-width:0}article select{max-width:100%}
+.view{background:#092c29;border-radius:12px;overflow:hidden;margin-top:10px}
+.view canvas{width:100%;height:320px}
+.view small{color:#def5e7;padding:8px;display:block}
+.ai{background:#ccf574;width:100%}
+@media(max-width:720px){#clips{grid-template-columns:1fr}article{padding:12px}section{padding:14px}h1{font-size:25px}select{font-size:16px!important}}
+</style>
+<a href="./">← 自由視角重播</a><header><b>Pitch<span>Grow</span></b><small>本機模式 · 影片留在裝置</small></header>
+<h1>球員姿勢分析 <small>3D</small></h1>
+<p>先選一段單人全身影片，暫停後按「AI 辨識這一格」。</p>
+<details><summary>怎麼拍比較準？</summary>固定手機在腰部高度，從側面拍攝，全身與跨步都要入鏡。兩次使用同側、相同距離與播放速度。慢動作影片的時間以檔案時間軸為準。</details>
+<p><small>比較兩次動作時，請在 A、B 選同一個動作關鍵點，分別按「標記現在」。</small></p>
+<div id="clips"></div><section><h2>今天的狀態</h2>
+<div id="profile"><label>暱稱<input id="nick" maxlength="24" placeholder="球員暱稱"></label><label>日期<input type="date" id="day"></label>
+<label>身高 cm<input type="number" id="height" min="50" max="240" step=".1" placeholder="選填"></label>
+<label>慣用側<br><select id="hand"><option>未指定</option><option>左側</option><option>右側</option></select></label>
+<label>用力感<select id="effort"><option>未記錄</option><option>輕鬆</option><option>普通</option><option>吃力</option></select></label>
+<label>身體狀態<select id="pain"><option>未確認</option><option>無不適</option><option>疼痛或不適</option></select></label></div></section>
+<section><h2>比對同一個瞬間</h2><div class="row"><select id="eventName"></select><button class="primary" id="align">兩段一起定位</button></div><p id="status" role="status"></p>
+<small>AI 結果僅供當下核對。手動點選側面髖、膝、踝，可量畫面中的膝夾角。伸直約 180°，僅供同機位比較。遮擋或轉身時請略過。</small></section>
+<section><h2>這次看到什麼？</h2>
+<select id="focus"><option>收尾平衡</option><option>動作節奏</option><option>用力感</option></select>
+<p id="advice"></p><textarea id="notes" placeholder="你覺得哪裡最輕鬆？兩段影片有什麼差異？"></textarea>
+<button class="primary" id="save">儲存本次觀察</button> <small>僅存文字、時間與角度</small><p id="msg" role="status"></p></section>
+<section><h2>成長紀錄</h2><div id="history"></div><button id="backup">匯出紀錄 JSON</button> <small>清除瀏覽器資料前請備份。</small></section>
+<script src="ai.js"></script>
+<script>
+function localAsset(name){return new URL(name,location.href).href}
+if(typeof asset==="undefined")window.asset=localAsset
+const el=id=>document.getElementById(id)
+const groups={
+ '通用':['準備','啟動','主要動作','結束'],
+ '投球':['抬腿最高','跨步','前腳落地','放球','收尾'],
+ '揮棒':['蓄力','踏步','揮棒啟動','擊球','隨揮'],
+ '跳躍':['下蹲','起跳','最高點','落地','站穩']
+}
+const events=Object.values(groups).flat()
+const options=Object.entries(groups).map(([name,items])=>{
+ const choices=items.map(item=>'<option>'+item+'</option>').join('')
+ return '<optgroup label="'+name+'">'+choices+'</optgroup>'
+}).join('')
+el('eventName').innerHTML=options
+el('eventName').selectedIndex=0
+el('day').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)
+function clip(title){
+ const box=document.createElement('article')
+ el('clips').append(box)
+ box.innerHTML='<h2>'+title+'</h2><label class="pick">拍攝或選擇影片<input type="file" accept="video/*"></label><div hidden><video playsinline muted></video><canvas hidden></canvas><input type="range" min="0" step="0.001" value="0" aria-label="影片位置"><output></output><div class="row"><button>−0.03 秒</button><button>播放</button><button>+0.03 秒</button><select aria-label="速度"><option>0.25</option><option>0.5</option><option>1</option></select>倍</div><div class="row"><select aria-label="動作關鍵點">'+options+'</select><button>標記現在</button><button>量角</button></div><button class="ai">AI 辨識這一格</button><aside></aside><footer></footer></div><p role="status"></p>'
+ const [file,slider]=box.querySelectorAll('input')
+ const v=box.querySelector('video'),canvas=box.querySelector('canvas')
+ const [back,play,next,mark,measure]=box.querySelectorAll('button')
+ const [rate,event]=box.querySelectorAll('select')
+ const view=document.createElement('div')
+ view.className='view'
+ view.hidden=true
+ box.querySelector('p').after(view)
+ let auto=false
+ const ai=box.querySelector(".ai")
+ const note=box.querySelector('p')
+ let marks={},angles={},points=[],ready=false
+ function closeMeasure(){
+  view.hidden=true
+  auto=false
+  ai.textContent="AI 辨識這一格"
+  v.hidden=false
+  canvas.hidden=true
+  measure.textContent='量角'
+  note.textContent=''
+ }
+ function seek(t){
+  v.pause()
+  closeMeasure()
+  v.currentTime=Math.max(0,Math.min(v.duration,t))
+ }
+ function render(){
+  box.querySelector('aside').textContent=events.filter(e=>e in marks).map(e=>e+' '+marks[e].toFixed(3)+'s').join(' · ')
+  box.querySelector('footer').textContent=Object.entries(angles).map(([t,a])=>t+'s 膝夾角 '+a+'°').join(' · ')
+ }
+ file.onchange=()=>{
+  if(!file.files.length)return
+  ready=false
+  v.pause()
+  closeMeasure()
+  v.parentNode.hidden=true
+  marks={}
+  angles={}
+  render()
+  URL.revokeObjectURL(v.src)
+  v.src=URL.createObjectURL(file.files[0])
+  note.textContent='讀取中…'
+  v.preload='auto'
+  v.load()
+ }
+ v.onerror=()=>{note.textContent='無法解碼，請改用 H.264 MP4。';ready=false;v.parentNode.hidden=true}
+ v.onloadeddata=()=>{
+  if(!Number.isFinite(v.duration))return v.onerror()
+  ready=true
+  slider.max=v.duration
+  v.playbackRate=Number(rate.value)
+  v.parentNode.hidden=false
+  note.textContent=''
+  v.ontimeupdate()
+ }
+ v.ontimeupdate=()=>{
+  slider.value=v.currentTime
+  box.querySelector('output').textContent=v.currentTime.toFixed(3)+' 秒'
+ }
+ rate.onchange=()=>v.playbackRate=Number(rate.value)
+ slider.oninput=()=>seek(Number(slider.value))
+ play.onclick=()=>{closeMeasure();if(v.paused)v.play().catch(()=>note.textContent='請重新播放');else v.pause()}
+ v.onplay=()=>play.textContent='暫停'
+ v.onpause=()=>play.textContent='播放'
+ back.onclick=()=>seek(v.currentTime-.03)
+ next.onclick=()=>seek(v.currentTime+.03)
+ mark.onclick=()=>{
+  v.pause()
+  marks[event.value]=v.currentTime
+  el('eventName').value=event.value
+  render()
+ }
+ ai.onclick=async()=>{
+  if(auto)return closeMeasure()
+  if(v.seeking){note.textContent='請等畫面定位後再辨識';return}
+  closeMeasure()
+  measure.click()
+  auto=true
+  ai.textContent='返回影片'
+  measure.textContent='手動量角'
+  ai.disabled=true
+  note.textContent='正在裝置上辨識…'
+  try{
+   detector??=initialize()
+   const model=await detector
+   if(auto)note.textContent=drawPose(canvas,model,view)
+  }catch(error){
+   detector=null
+   console.error(error)
+   if(auto)note.textContent='此裝置無法啟動辨識，可改用手動量角。'
+  }finally{ai.disabled=false}
+ }
+ measure.onclick=()=>{
+  if(auto)closeMeasure()
+  v.pause()
+  if(!canvas.hidden)return closeMeasure()
+  if(v.seeking){note.textContent='請等畫面定位後再量角';return}
+  points=[]
+  canvas.width=v.videoWidth
+  canvas.height=v.videoHeight
+  canvas.getContext('2d').drawImage(v,0,0)
+  canvas.hidden=false
+  v.hidden=true
+  measure.textContent='返回影片'
+  note.textContent='請點髖關節中心'
+ }
+ canvas.onclick=e=>{
+  if(auto||points.length===3)return
+  const rect=canvas.getBoundingClientRect(),scale=canvas.width/rect.width
+  const x=(e.clientX-rect.left)*scale,y=(e.clientY-rect.top)*scale
+  const ctx=canvas.getContext('2d')
+  ctx.strokeStyle=ctx.fillStyle='#ccff59'
+  ctx.lineWidth=3*scale
+  ctx.beginPath()
+  if(points.length)ctx.moveTo(...points.at(-1))
+  ctx.lineTo(x,y)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(x,y,5*scale,0,Math.PI*2)
+  ctx.fill()
+  points.push([x,y])
+  note.textContent=points.length===1?'請點同側膝關節中心':'請點同側踝關節中心'
+  if(points.length<3)return
+  const [[a,b],[c,d],[f,g]]=points
+  if(Math.min(Math.hypot(a-c,b-d),Math.hypot(f-c,g-d))<10*scale){
+   closeMeasure()
+   note.textContent='點位太接近，請重新量角'
+   return
+  }
+  const diff=Math.atan2(b-d,a-c)-Math.atan2(g-d,f-c)
+  angles[v.currentTime.toFixed(3)]=Math.round(Math.acos(Math.cos(diff))*180/Math.PI)
+  note.textContent='已記下角度。返回影片可重新測量。'
+  render()
+ }
+ return {seek,record:()=>ready?{marks,angles}:null}
+}
+const clips=[clip('A　第一次動作'),clip('B　再次動作')]
+el('align').onclick=()=>{
+ const e=el('eventName').value
+ const times=clips.map(c=>c.record()?.marks[e])
+ if(times.includes(undefined)){el('status').textContent='請先在兩段影片標記「'+e+'」';return}
+ clips.forEach((c,i)=>c.seek(times[i]))
+ el('status').textContent='已對齊「'+e+'」'
+}
+function suggest(){
+ const tips=['回看收尾後的腳步，你覺得站得穩嗎？自然跨步也可能是減速的一部分。','從抬腿看到落地，指出哪一段最順，下一次只留意這段節奏。','描述哪裡最費力。若感覺吃力，先休息，記下今天的感受。']
+ el('advice').textContent=['先確認身體有沒有不舒服，再決定是否繼續。',tips[el('focus').selectedIndex],'停止練習，告知家長或教練。若有疼痛，請由合格醫療人員評估。'][el('pain').selectedIndex]
+}
+el('pain').onchange=el('focus').onchange=suggest
+suggest()
+const key='pitchgrow-v1'
+let records=[]
+function commit(list){
+ try{localStorage.setItem(key,JSON.stringify(list))}
+ catch{el('msg').textContent='儲存失敗，請檢查瀏覽器儲存空間';return false}
+ records=list
+ show()
+ return true
+}
+function show(){
+ el('history').textContent=records.length?'':'尚無紀錄。'
+ records.forEach((r,i)=>{
+  const row=document.createElement('div')
+  const detail=r.clips.map((c,j)=>c?['A','B'][j]+' '+Object.entries(c.marks).map(([e,t])=>e+' '+t.toFixed(3)+'s').join(' ')+' '+Object.entries(c.angles).map(([t,a])=>t+'s 膝 '+a+'°').join(' '):'').join(' ')
+  row.textContent=[r.day,r.nick,r.hand,r.height&&r.height+' cm',r.effort,r.pain,r.focus,r.notes,detail].filter(Boolean).join(' · ')
+  const remove=document.createElement('button')
+  remove.textContent='刪除'
+  remove.onclick=()=>{if(confirm('刪除這筆紀錄？'))commit(records.filter((_,j)=>j!==i))}
+  row.append(remove)
+  el('history').append(row)
+ })
+}
+try{records=JSON.parse(localStorage.getItem(key)||'[]');show()}catch{el('msg').textContent='本機紀錄無法讀取';el('save').disabled=true}
+el('save').onclick=()=>{
+ const r={clips:clips.map(c=>structuredClone(c.record()))}
+ for(const id of ['nick','day','height','hand','pain','effort','focus','notes'])r[id]=el(id).value.trim()
+ if(!r.nick||!r.day||!el('height').reportValidity()){el('msg').textContent='請確認暱稱、日期與身高';return}
+ if(commit([r,...records]))el('msg').textContent='已存到這個瀏覽器'
+}
+el('backup').onclick=()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}))
+ a.download='PitchGrow.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+</script></html>
