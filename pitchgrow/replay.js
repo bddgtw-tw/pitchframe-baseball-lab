@@ -189,8 +189,29 @@ function pause(){
 let interacted=false
 function step(i){interacted=true;pause();display(i)}
 timeline.oninput=()=>step(+timeline.value)
-$('prev').onclick=()=>step(index-1)
-$('next').onclick=()=>step(index+1)
+let holdTimer
+function stopHold(){clearTimeout(holdTimer)}
+window.addEventListener('blur',stopHold)
+document.addEventListener('visibilitychange',stopHold)
+document.addEventListener('pointerdown',stopHold,true)
+for(const [button,delta] of [[$('prev'),-1],[$('next'),1]]){
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0||!frames.length)return
+  button.setPointerCapture(e.pointerId)
+  const clip=frames
+  function advance(delay){
+   if(clip!==frames||button.disabled)return
+   step(index+delta)
+   if(index+delta>=0&&index+delta<frames.length)
+    holdTimer=setTimeout(()=>advance(100),delay)
+  }
+  advance(350)
+ }
+ button.onpointerup=button.onpointercancel=button.onlostpointercapture=stopHold
+ button.oncontextmenu=e=>e.preventDefault()
+ // Pointer input already stepped on press. Keep keyboard and assistive clicks.
+ button.onclick=e=>{if(e.detail===0)step(index+delta)}
+}
 $('source').onclick=()=>{
  video.hidden=!video.hidden
  $('source').textContent=video.hidden?'顯示原片':'隱藏原片'

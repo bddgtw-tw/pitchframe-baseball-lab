@@ -98,7 +98,7 @@
 
 ### 功能測試（模擬）
 
-`tests/browser.cjs` 18 項全部通過：動捕示範播放、循環、四個事件、圖層開關、建模中切換動捕與影片、中途連續換片、播放與逐格保留視角、WebGL 中斷後恢復與重建、模型下載失敗後重試、無 Worker 與 WebCodecs、進入背景再返回、重複載入、無人畫面。連續載入 5 次，JavaScript 記憶體為 5.7–6.0 MB（不含影片解碼、WebAssembly 與 GPU 記憶體）。
+`tests/browser.cjs` 19 項全部通過：動捕示範播放、循環、四個事件、長按連續逐格、圖層開關、建模中切換動捕與影片、中途連續換片、播放與逐格保留視角、WebGL 中斷後恢復與重建、模型下載失敗後重試、無 Worker 與 WebCodecs、進入背景再返回、重複載入、無人畫面。連續載入 5 次，JavaScript 記憶體為 5.7–6.0 MB（不含影片解碼、WebAssembly 與 GPU 記憶體）。
 
 另以臨時腳本確認：無 WebGL 的提示、旋轉影片、換人分段、HEVC 無法解碼的提示、雙片比較 AI 辨識、手動量角 90 度。變動幀率、B 影格、WebM、損壞檔在合併前測過，之後未重測。
 
@@ -119,11 +119,11 @@ node pitchgrow/tests/mocap.mjs landmarks.csv poi_metrics.csv   # 下載方式見
 - 單鏡頭的深度是推估值。左投原檔在 3.05–3.08 秒軀幹前傾、手臂被身體擋住時，模型本身辨識錯誤，濾波後姿勢仍不正確。
 - 骨架以髖部為中心，不呈現跨步前進與跳躍高度。
 - 超過每秒 60 格的影片會抽樣，極短的峰值可能漏掉。
-- 根目錄 `sw.js` 採快取優先。合併上線時要更新 `VERSION`，否則曾開過 PitchFrame 的手機會繼續使用舊版 `replay.js`。
+- 根目錄 `sw.js` 採快取優先，所以 `index.html` 以 `replay.js?v=pose1` 載入。之後再改 `pose-filter.js` 等模組時，要更新 `sw.js` 的 `VERSION`，否則舊手機會沿用快取。
 
 ## 與其他開發線的合併狀態（2026-12-29）
 
-- 已併入 `main`（`3927cd2`），`replay.js` 的衝突已解。動捕示範、選球、事件按鈕、圖層、地面、白色人偶與版面都沿用 `main`。
+- 已併入 `main`（`5614eeb`），`replay.js` 的衝突已解。長按連續逐格、動捕示範、選球、事件按鈕、圖層、地面、白色人偶與版面都沿用 `main`。
 - 動捕示範是實測關節，直接顯示，不經過濾波。
 - `rig.js` 的 `fillShortGaps` 與 `between` 由 `pose-filter.js` 取代，函式仍保留在檔案裡，重播不再呼叫。`retarget` 與 `fitBody` 照用。
 - PR 22 與 `main` 本身已有 `replay.js` 衝突，與本分支也有衝突，需要由該 PR 先更新。

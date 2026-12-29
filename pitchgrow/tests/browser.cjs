@@ -82,6 +82,8 @@ T.demo=async()=>{
  ok('動捕示範循環',await at()<end-2&&await p.textContent('#play')==='暫停')
  const spots=[];for(const n of [0,1,2,3]){await p.locator('#events button').nth(n).click();spots.push(await at())}
  ok('四個事件依序跳轉',spots.every((v,i)=>!i||v>spots[i-1]),spots.join(' '))
+ await seek(p,20);await p.locator('#next').hover();await p.mouse.down();await p.waitForTimeout(900);await p.mouse.up();const far=await at();await p.waitForTimeout(300)
+ ok('長按連續逐格、放開即停',far>22&&far===await at(),`20 ${far}`)
  const c=await hash(p);await p.locator('#layers button').nth(1).click();const d=await hash(p);await p.locator('#layers button').nth(1).click()
  ok('關節圖層可開關',c!==d&&c===await hash(p))
  await p.setInputFiles('#file',clip);await p.waitForFunction(()=>/預設比例/.test(document.getElementById('status').textContent))
