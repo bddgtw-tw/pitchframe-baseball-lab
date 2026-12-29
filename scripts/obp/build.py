@@ -9,6 +9,8 @@ and the repository's metadata.csv and poi_metrics.csv.
 Joint centres are Driveline's own, only moved and re-axed (x to home plate, y up,
 z to third base). The facing of head, chest, pelvis, hands and feet is measured from
 the C3D markers, zeroed on each pitcher's standing trial. Nothing is smoothed.
+
+Then run scripts/athlete/axes.py, which adds the elbow and knee lines (`axis`) that the body needs.
 """
 import json, sys, warnings
 from pathlib import Path

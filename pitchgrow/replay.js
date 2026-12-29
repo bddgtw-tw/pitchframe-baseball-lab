@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229g'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229h'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,27 +6,33 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {createLens} from './lens.js?v=20261229g'
+import {createLens} from './lens.js?v=20261229h'
 const lens=createLens()
 const body=new T.Group()
-scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
+const sky=new T.HemisphereLight(0xffffff,0x648392,2)
+scene.add(body,sky)
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229g'
-import {skeleton} from './skeleton.js?v=20261229g'
+import {mannequin,demo,standing} from './avatar.js?v=20261229h'
+import {skeleton} from './skeleton.js?v=20261229h'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229g'
-import {createBall} from './ball.js?v=20261229g'
-import {createMarks} from './marks.js?v=20261229g'
-import {createPicker} from './picker.js?v=20261229g'
-import {lesson,stepAt} from './lesson.js?v=20261229g'
+import {measuredFigure,readFrames} from './measured.js?v=20261229h'
+import {createBall} from './ball.js?v=20261229h'
+import {createMarks} from './marks.js?v=20261229h'
+import {createPicker} from './picker.js?v=20261229h'
+import {lesson,stepAt} from './lesson.js?v=20261229h'
+import {athleteFigure,loadAthlete,readAxes,GRIP} from './athlete/athlete.js?v=20261229h'
+import {twoTone,studio} from './athlete/look.js?v=20261229h'
 const measured=measuredFigure(figure),ball=createBall(body)
+let athlete,arriving
+// The body is one download for all pitches. If it fails the simple figure stands in, and the next pitch tries again.
+const fetchAthlete=()=>arriving??=loadAthlete().catch(()=>{arriving=null})
 let teach
 const overlay=skeleton(body)
 const marks=createMarks(body,$('stage'))
@@ -45,10 +51,11 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {groundLevel} from './mound.js?v=20261229g'
-import {createViews,subject} from './views.js?v=20261229g'
-import {createFloor} from './floor.js?v=20261229g'
+import {groundLevel} from './mound.js?v=20261229h'
+import {createViews,subject} from './views.js?v=20261229h'
+import {createFloor} from './floor.js?v=20261229h'
 const updateFloor=createFloor(body)
+const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
 applyLayers()
 function draw(){
@@ -56,6 +63,7 @@ function draw(){
  if(!renderer||!canvas.clientWidth)return
  body.position.copy(shown.track[index]??shown.track[0])
  if(part&&shown.track[index+1])body.position.lerp(shown.track[index+1],part)
+ light.aim(body.position)
  body.position.applyEuler(body.rotation).negate() // the camera travels with the pitcher
  body.updateMatrixWorld()
  lens.camera.updateMatrixWorld()
@@ -110,10 +118,12 @@ function pose(points,frame){
  if(!points)return draw()
  const recorded=!!frame?.facing
  wooden.visible=!recorded
- measured.group.visible=recorded
+ measured.group.visible=recorded&&!athlete
+ if(athlete)athlete.group.visible=recorded
+ if(renderer)light.use(recorded&&!!athlete,renderer)
  if(!recorded)ball.group.visible=false
  if(recorded){
-  measured.update(points,frame.facing,ball.released(frame))
+  ;(athlete??measured).update(points,frame.facing,ball.released(frame))
   ball.update(frame)
  }else paint(points)
  overlay.update(points)
@@ -359,16 +369,21 @@ async function loadPitch(selected){
  $('stage').setAttribute('aria-busy','true')
  $('status').textContent=''
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229g',{signal})
+  const waiting=fetchAthlete()
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229h',{signal})
   const data=await response.json()
+  const asset=await waiting
   if(signal.aborted)return
   setup()
+  if(asset)athlete??=athleteFigure(figure,asset,twoTone())
   sample=selected
   frames=readFrames(data)
   for(const frame of frames)frame.mound=data.mound
   steps=[...sample.events,frames.findIndex(f=>f.time>=frames[sample.events[3]].time+.06)]
-  measured.load(data.body,sample.hand==='右')
-  ball.load(frames,sample.events[0],sample.events[3],sample.hand==='右',data.plate,sample.speed)
+  const right=sample.hand==='右'
+  if(athlete)athlete.load(data.body,right,frames,readAxes(data))
+  else measured.load(data.body,right)
+  ball.load(frames,sample.events[0],sample.events[3],right,data.plate,sample.speed,athlete?GRIP:undefined)
   $('panel').hidden=false
   $('transport').hidden=false
   $('source').hidden=video.hidden=true
@@ -390,14 +405,20 @@ async function loadPitch(selected){
   resting=true
   display(sample.events[0])
  }catch(error){
-  if(!signal.aborted)$('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+  if(!signal.aborted){
+   $('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+   if(!frames.length)wooden.visible=true
+   draw()
+  }
  }finally{
   if(job.signal===signal)$('stage').removeAttribute('aria-busy')
  }
 }
 async function initSamples(){
+ wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
+ draw()
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229g')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229h')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
@@ -405,7 +426,11 @@ async function initSamples(){
   $('pitch').onclick=()=>picker.open(sample?.id)
   if(!job)loadPitch(samples[0])
  }catch{
-  if(!job)$('status').textContent='無法讀取示範清單，仍可匯入影片。'
+  if(!job){
+   $('status').textContent='無法讀取示範清單，仍可匯入影片。'
+   wooden.visible=true
+   draw()
+  }
  }
 }
 $('events').querySelectorAll('button').forEach((button,i)=>{

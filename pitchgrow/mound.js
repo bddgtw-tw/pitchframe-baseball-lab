@@ -41,7 +41,7 @@ export function createMound(parent){
  const rubber=new T.Mesh(new T.BoxGeometry(RUBBER.deep,RUBBER.high+.02,RUBBER.long),white)
  parent.add(ramp,rubber)
  let shown
- return mound=>{
+ const update=mound=>{
   if(shown===mound)return
   shown=mound
   const [a,b,c]=mound.line,low=groundLevel(mound),w=WIDTH/2,z=mound.middle
@@ -56,6 +56,7 @@ export function createMound(parent){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(faces.flat(),3))
   g.setAttribute('uv',new T.Float32BufferAttribute(faces.flatMap(p=>[(p[0]-a[0])/(c[0]-a[0]),.5-(p[2]-z)/WIDTH]),2))
+  g.computeVertexNormals() // for the shadow that falls on it
   g.addGroup(0,12,0)
   g.addGroup(12,24,1)
   g.addGroup(36,12,2)
@@ -66,4 +67,6 @@ export function createMound(parent){
   top.needsUpdate=true
   rubber.position.set(mound.rubber-RUBBER.deep/2,b[1]+RUBBER.high-(RUBBER.high+.02)/2,z)
  }
+ update.ramp=ramp
+ return update
 }

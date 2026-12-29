@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {BALL,GRIP} from './measured.js?v=20261229g'
+import {BALL,GRIP} from './measured.js?v=20261229h'
 // The dataset has no ball. Before release it is placed in the throwing hand; after release it flies at the
 // recorded pitch speed toward the middle of the zone, with gravity and no drag. Both are estimates.
 const MPH=.44704,G=9.81
@@ -36,11 +36,12 @@ export function createBall(parent){
  parent.add(trail)
  trail.visible=false
  let times=[]
- let path,release,side,arrival
- const held=f=>GRIP.clone().applyQuaternion(side?f.facing.handR:f.facing.handL).add(f.points[15+side])
+ let path,release,side,arrival,grip=GRIP
+ const held=f=>grip.clone().applyQuaternion(side?f.facing.handR:f.facing.handL).add(f.points[15+side])
  return {
   group,trail,
-  load(frames,from,index,right,plate,speed){
+  load(frames,from,index,right,plate,speed,at=GRIP){
+   grip=at // where this hand holds it
    side=right?1:0
    release=frames[index].time
    arrival=new T.Vector3(...plate).distanceTo(held(frames[index]))/(speed*MPH)
