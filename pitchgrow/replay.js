@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229i'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229j'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,7 +6,7 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {createLens} from './lens.js?v=20261229i'
+import {createLens} from './lens.js?v=20261229j'
 const lens=createLens()
 const body=new T.Group()
 const sky=new T.HemisphereLight(0xffffff,0x648392,2)
@@ -15,22 +15,22 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229i'
-import {skeleton} from './skeleton.js?v=20261229i'
+import {mannequin,demo,standing} from './avatar.js?v=20261229j'
+import {skeleton} from './skeleton.js?v=20261229j'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229i'
-import {createBall} from './ball.js?v=20261229i'
-import {createMarks} from './marks.js?v=20261229i'
-import {createPicker} from './picker.js?v=20261229i'
-import {createMotion,createCharts} from './motion.js?v=20261229i'
-import {createLayers} from './layers.js?v=20261229i'
-import {lesson,stepAt} from './lesson.js?v=20261229i'
-import {toyFigure,loadToy,readAxes,GRIP} from './toy/toy.js?v=20261229i'
-import {plastic,studio} from './toy/look.js?v=20261229i'
+import {measuredFigure,readFrames} from './measured.js?v=20261229j'
+import {createBall} from './ball.js?v=20261229j'
+import {createMarks} from './marks.js?v=20261229j'
+import {createPicker,picture,slot} from './picker.js?v=20261229j'
+import {createMotion,createCharts} from './motion.js?v=20261229j'
+import {createLayers} from './layers.js?v=20261229j'
+import {lesson,stepAt} from './lesson.js?v=20261229j'
+import {toyFigure,loadToy,readAxes,GRIP} from './toy/toy.js?v=20261229j'
+import {plastic,studio} from './toy/look.js?v=20261229j'
 const measured=measuredFigure(figure),ball=createBall(body)
 let toy,arriving
 // The body is one download for all pitches. If it fails the simple figure stands in, and the next pitch tries again.
@@ -56,9 +56,9 @@ const layers=createLayers($('layers'),$('tune'),on=>{
  if(on.mass||on.speed||on.order)fetchMotion()
  draw()
 })
-import {groundLevel} from './mound.js?v=20261229i'
-import {createViews,subject} from './views.js?v=20261229i'
-import {createFloor} from './floor.js?v=20261229i'
+import {groundLevel} from './mound.js?v=20261229j'
+import {createViews,subject} from './views.js?v=20261229j'
+import {createFloor} from './floor.js?v=20261229j'
 const updateFloor=createFloor(body)
 const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
@@ -386,7 +386,7 @@ async function fetchMotion(){
  if(!pitch||moving===pitch.id)return
  moving=pitch.id
  try{
-  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229i')).json()
+  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229j')).json()
   if(sample!==pitch)return
   motion.load(frames,data,pitch,frames[0].mound)
   charts.load(frames,data,pitch)
@@ -406,7 +406,7 @@ async function loadPitch(selected){
  $('status').textContent=''
  try{
   const waiting=fetchToy()
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229i',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229j',{signal})
   const data=await response.json()
   const asset=await waiting
   if(signal.aborted)return
@@ -425,8 +425,8 @@ async function loadPitch(selected){
   $('source').hidden=video.hidden=true
   $('demo').hidden=true
   $('events').hidden=$('lesson').hidden=false
-  $('pitch').innerHTML=picker.face(sample)+'<b>'+sample.speed+'<small> mph</small></b><b>'+sample.angle+'°</b>'
-  $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投 '+sample.speed+' mph，臂角 '+sample.angle+'°')
+  $('pitch').innerHTML=picture(sample)+'<b>'+(sample.finish?'看收尾':'PR '+sample.pr)+'</b><b>'+slot(sample)+' '+sample.speed+'<small> mph</small></b>'
+  $('pitch').setAttribute('aria-label','選球，現在是'+(sample.finish?'':'PR '+sample.pr+'，')+sample.hand+'投，'+slot(sample)+'，'+sample.speed+' mph')
   $('pitchname').textContent='投手 '+sample.user
   $('progress').value=0
   $('fit').textContent=''
@@ -458,7 +458,7 @@ async function initSamples(){
  wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
  draw()
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229i')).json()
+  const list=await (await fetch('./obp/picks.json?v=20261229j')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
