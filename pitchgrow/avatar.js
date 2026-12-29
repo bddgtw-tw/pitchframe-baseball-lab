@@ -1,7 +1,7 @@
 import * as T from './three.js'
 const vector=(x,y,z)=>new T.Vector3(x,y,z)
 const up=vector(0,1,0)
-const wood=0xe3bd8b,light=0xf5dbb3,dark=0x704d39
+const white=0xe2ebf8,dark=0x475775
 const midpoint=(a,b)=>a.clone().lerp(b,.5)
 function shape(parent,geometry,color){
  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:.7}))
@@ -14,10 +14,45 @@ function oval(parent,color,x,y,z,w,h,d){
  part.scale.set(w,h,d)
  return part
 }
+// Smooth radius curves, with Y running along each anatomical segment.
+function sculpt(parent,color,profile,depth=1){
+ const curve=new T.SplineCurve(profile.map(([y,r])=>new T.Vector2(r,y)))
+ const m=shape(parent,new T.LatheGeometry(curve.getPoints(40),24),color)
+ m.scale.z=depth
+ return m
+}
 function playerHead(){
  const group=new T.Group()
- oval(group,light,0,0,0,.106,.14,.111)
- oval(group,wood,0,-.02,.108,.018,.023,.022)
+ const skull=sculpt(group,white,[[-.137,0],[-.126,.042],[-.074,.076],[-.008,.101],[.054,.099],[.101,.071],[.124,.034],[.129,0]],1.09)
+ const positions=skull.geometry.attributes.position
+ for(let i=0;i<positions.count;i++){
+  const jaw=Math.max(0,-positions.getY(i)/.137)
+  positions.setZ(i,positions.getZ(i)+jaw*.048)
+ }
+ skull.geometry.computeVertexNormals()
+ return group
+}
+function hand(side){
+ const palm=new T.Group()
+ oval(palm,white,0,.053,0,.043,.054,.022)
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.021
+  const length=[.055,.073,.083,.073][i]
+  const finger=shape(palm,new T.CapsuleGeometry(.009,length-.018,5,10),white)
+  finger.position.set(x*1.14,.087+length/2,0)
+  finger.rotation.z=-x*4
+ }
+ const thumb=shape(palm,new T.CapsuleGeometry(.012,.047,5,10),white)
+ thumb.position.set(side*.046,.065,.007)
+ thumb.rotation.z=-side*.63
+ return palm
+}
+function foot(){
+ const group=new T.Group()
+ oval(group,white,0,-.036,-.004,.046,.055,.062)
+ oval(group,white,0,-.062,.078,.055,.032,.125)
+ const arch=oval(group,white,0,-.036,.056,.044,.037,.085)
+ arch.rotation.x=.34
  return group
 }
 function align(mesh,a,b){
@@ -36,37 +71,45 @@ export function mannequin(body){
  const head=playerHead()
  const torso=new T.Group()
  body.add(head,torso)
- const profile=[[0,.22],[.092,.25],[.135,.43],[.169,.69],[.177,.87],[.152,1],[.064,1.08],[0,1.08]]
- shape(torso,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32),light).scale.z=.72
- oval(torso,dark,0,.74,.124,.008,.185,.006)
- oval(torso,wood,0,.17,0,.098,.156,.084)
- const pelvis=oval(body,wood,0,0,0,.173,.104,.112)
- const neck=shape(body,new T.CylinderGeometry(.048,.062,1,18),dark)
+ sculpt(torso,white,[[.34,0],[.37,.122],[.45,.133],[.72,.173],[.89,.19],[.99,.162],[1.055,.084],[1.06,0]],.68)
+ sculpt(torso,dark,[[.04,0],[.08,.115],[.24,.111],[.4,.119],[.48,.11],[.49,0]],.81)
+ const pelvis=sculpt(body,white,[[-.108,0],[-.092,.092],[-.04,.145],[.037,.157],[.084,.13],[.094,0]],.74)
+ const neck=shape(body,new T.CylinderGeometry(.046,.058,1,18),dark)
  const segments=[]
- function limb(i,j,r1,r2,color,from=0,to=1){
-  const tube=shape(body,new T.CylinderGeometry(r2,r1,1,20),color)
-  segments.push(p=>align(tube,p[i].clone().lerp(p[j],from),p[i].clone().lerp(p[j],to)))
+ function limb(i,j,profile){
+  const tube=sculpt(body,white,profile)
+  segments.push(p=>align(tube,p[i],p[j]))
  }
  function joint(i,r,color){
   const m=oval(body,color,0,0,0,r,r,r)
   segments.push(p=>m.position.copy(p[i]))
  }
  for(const s of [0,1]){
-  const accent=s?0xff9338:0x38b9fa
-  joint(11+s,.064,accent)
-  limb(11+s,13+s,.058,.04,wood,.09,.93)
-  joint(13+s,.046,accent)
-  limb(13+s,15+s,.047,.029,light,.09,.94)
-  joint(15+s,.035,accent)
-  limb(15+s,19+s,.03,.036,wood,.16)
-  joint(19+s,.037,wood)
-  joint(23+s,.079,accent)
-  limb(23+s,25+s,.078,.056,light,.08,.93)
-  joint(25+s,.059,accent)
-  limb(25+s,27+s,.058,.033,wood,.08,.94)
-  joint(27+s,.042,accent)
-  limb(27+s,31+s,.046,.037,light)
-  joint(31+s,.037,light)
+  const accent=white
+  joint(11+s,.052,accent)
+  limb(11+s,13+s,[[-.43,0],[-.39,.048],[-.25,.061],[.04,.055],[.3,.043],[.415,.037],[.43,0]])
+  joint(13+s,.041,accent)
+  limb(13+s,15+s,[[-.43,0],[-.38,.039],[-.18,.047],[.19,.035],[.42,.026],[.43,0]])
+  joint(15+s,.028,accent)
+  joint(23+s,.067,accent)
+  limb(23+s,25+s,[[-.44,0],[-.39,.067],[-.23,.083],[.04,.076],[.29,.056],[.416,.047],[.43,0]])
+  joint(25+s,.05,accent)
+  limb(25+s,27+s,[[-.44,0],[-.4,.046],[-.18,.062],[.15,.045],[.425,.031],[.44,0]])
+  joint(27+s,.035,accent)
+  const palm=hand(s?1:-1),shoe=foot()
+  body.add(palm,shoe)
+  segments.push(p=>{
+   palm.position.copy(p[15+s])
+   const direction=p[19+s].clone().sub(p[15+s]).normalize()
+   const lateral=p[17+s]?p[19+s].clone().sub(p[17+s]).normalize().multiplyScalar(s?1:-1):vector(1,0,0)
+   orient(palm,lateral,direction)
+   shoe.position.copy(p[27+s])
+   const forward=p[31+s].clone().sub(p[27+s]).normalize()
+   const across=up.clone().cross(forward).normalize()
+   const vertical=forward.clone().cross(across)
+   vertical.applyAxisAngle(across,-.35)
+   orient(shoe,across,vertical)
+  })
  }
  return p=>{
   const shoulders=midpoint(p[11],p[12]),hips=midpoint(p[23],p[24])
@@ -74,7 +117,7 @@ export function mannequin(body){
   torso.position.copy(hips)
   torso.scale.y=spine.length()
   torso.scale.x=p[11].distanceTo(p[12])/.372
-  pelvis.scale.x=.173*p[23].distanceTo(p[24])/.224
+  pelvis.scale.x=p[23].distanceTo(p[24])/.224
   orient(torso,p[11].clone().sub(p[12]),spine)
   pelvis.position.copy(hips)
   orient(pelvis,p[23].clone().sub(p[24]),spine)
@@ -106,10 +149,10 @@ export function demo(){
  pair(11,[.225,.486,-.06],[-.142,.52,.08])
  pair(13,[.45,.43,.06],[-.415,.48,.15])
  pair(15,[.63,.51,.14],[-.49,.73,.18])
- pair(19,[.71,.55,.16],[-.47,.82,.19])
+ pair(19,[.72,.47,.13],[-.51,.84,.19])
  pair(23,[.11,0,-.05],[-.11,0,.05])
- pair(25,[.465,-.18,-.12],[-.29,-.39,.14])
- pair(27,[.56,-.61,-.1],[-.656,-.68,.14])
- pair(31,[.73,-.69,-.03],[-.51,-.73,.21])
+ pair(25,[.465,-.22,-.12],[-.4,-.26,.14])
+ pair(27,[.56,-.61,-.1],[-.64,-.63,.14])
+ pair(31,[.73,-.68,-.03],[-.75,-.70,.25])
  return p
 }

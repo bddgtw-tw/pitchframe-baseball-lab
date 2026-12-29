@@ -4,6 +4,7 @@ import {HIDDEN,PoseTrack,person,tween} from './pose-filter.js'
 import {readFrameTimes,planFrames} from './frame-times.js'
 import {openFrames} from './frame-reader.js'
 import {createDetector} from './pose-source.js'
+let sample=null
 const $=id=>document.getElementById(id)
 window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
@@ -16,22 +17,38 @@ scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
-const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
 import {mannequin,demo,standing} from './avatar.js'
-const paint=mannequin(body)
-const grid=new T.GridHelper(4,20,0x527184,0x395263)
-grid.material.transparent=true
-grid.material.opacity=.35
-grid.position.y=-.8
-body.add(grid)
+import {skeleton} from './skeleton.js'
+const figure=new T.Group()
+body.add(figure)
+const paint=mannequin(figure)
+const overlay=skeleton(body)
+const layers=[figure,overlay.dots,overlay.links]
+const controls=[...document.querySelectorAll('#layers button')]
+function applyLayers(){
+ layers.forEach((layer,i)=>layer.visible=controls[i].getAttribute('aria-pressed')==='true')
+ $('legend').hidden=!overlay.dots.visible
+ draw()
+}
+controls.forEach((button,i)=>button.onclick=()=>{
+ button.setAttribute('aria-pressed',String(!layers[i].visible))
+ if(controls.every(b=>b.getAttribute('aria-pressed')==='false')){
+  const defaults=i===0?[1,2]:[0]
+  defaults.forEach(j=>controls[j].setAttribute('aria-pressed','true'))
+ }
+ applyLayers()
+})
+import {createFloor} from './floor.js'
+const updateFloor=createFloor(body)
 let renderer
+applyLayers()
 function draw(){
  if(renderer&&canvas.clientWidth)renderer.render(scene,camera)
 }
 function resize(){
  if(!renderer||!canvas.clientWidth)return
  const ratio=canvas.clientWidth/canvas.clientHeight
- camera.right=Math.max(1.02,ratio*1.02)
+ camera.right=Math.max(sample?1.73:1.02,ratio*(sample?1.19:1.02))
  camera.left=-camera.right
  camera.top=camera.right/ratio
  camera.bottom=-camera.top
@@ -47,7 +64,7 @@ function zoom(factor){
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['rear',Math.PI]]){
- $(id).onclick=()=>{body.rotation.set(0,angle,0);draw()}
+ $(id).onclick=()=>{body.rotation.set(.27,sample&&id==="side"?-angle:angle,0);draw()}
 }
 // 單指旋轉，雙指縮放
 const pointers=new Map()
@@ -103,7 +120,9 @@ function pose(points){
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
  paint(points)
- grid.position.y=-.94
+ overlay.update(points)
+ const floorY=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
+ updateFloor(points,floorY,!!sample)
  draw()
 }
 function setup(){
@@ -111,11 +130,11 @@ function setup(){
  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
  resize()
 }
-let pitching=false
+let pitching=true
 try{
  setup()
- body.rotation.set(.17,-.34,0)
- pose(retarget(standing()))
+ body.rotation.set(.27,-.12,0)
+ pose(retarget(demo()))
  $('demo').onclick=()=>{
   pitching=!pitching
   pose(retarget(pitching?demo():standing()))
@@ -139,7 +158,7 @@ const CORE=[11,12,13,14,15,16,23,24,25,26,27,28]
 const vectors=points=>Array.from({length:33},(_,i)=>new T.Vector3().fromArray(points,i*3))
 // 濾波後的姿勢套到人偶比例，並標示推估或低可信度
 function show(frame,moving=false){
- if(!frame.points)return pose(null)
+ if(!frame.points||sample)return pose(frame.points) // 動捕示範是實測關節，直接使用
  pose(retarget(vectors(frame.points),null,profile))
  const unsure=CORE.some(j=>frame.state[j]===HIDDEN)
  $('hint').textContent=moving?(unsure?'補間 · 部分關節可信度低':'補間推估'):frame.estimated?'補格推估 · 請對照原片':unsure?'部分關節可信度低，請對照原片':''
@@ -230,7 +249,16 @@ function play(){
   if(frames[i].time>time)i=0
   while(frames[i+1]?.time<=time)i++
   if(i!==index)select(i)
-  if(i===frames.length-1&&!building){refresh();return pause()}
+  if(i===frames.length-1&&!building){
+   if(!sample){refresh();return pause()}
+   select(0) // 動捕示範循環播放
+   time=frames[0].time
+  }
+  if(sample){
+   refresh()
+   clock=requestAnimationFrame(tick)
+   return
+  }
   const between=tween(frames[i],frames[i+1],time,track.lengths.get(frames[i].part))
   show(between,between!==frames[i])
   if(!follow&&!video.hidden&&!video.seeking)seekSource(frames[i].target)
@@ -278,7 +306,7 @@ function warm(){
 }
 $('file').addEventListener('click',warm)
 if(!navigator.connection?.saveData)(window.requestIdleCallback||setTimeout)(warm)
-const sample=document.createElement('canvas'),brush=sample.getContext('2d',{alpha:false})
+const shot=document.createElement('canvas'),brush=shot.getContext('2d',{alpha:false})
 $('file').onchange=async e=>{
  const file=e.target.files[0]
  if(!file)return
@@ -290,6 +318,12 @@ $('file').onchange=async e=>{
  track=new PoseTrack()
  frames=track.frames
  index=0
+ sample=null
+ $('front').textContent='原視角'
+ $('side').textContent='側面'
+ $('rear').textContent='背面'
+ picker.value=''
+ $('events').hidden=true
  profile=proportions
  $('fit').textContent=''
  interacted=false
@@ -314,8 +348,8 @@ $('file').onchange=async e=>{
   try{setup()}catch{throw Error('此裝置無法顯示 3D。')}
   const {list}=planFrames(info?.times,reader.duration)
   const scale=Math.min(1,960/Math.max(reader.videoWidth,reader.videoHeight))
-  sample.width=Math.round(reader.videoWidth*scale)
-  sample.height=Math.round(reader.videoHeight*scale)
+  shot.width=Math.round(reader.videoWidth*scale)
+  shot.height=Math.round(reader.videoHeight*scale)
   try{await model.reset()}catch{throw Error('模型載入失敗，請確認連線並重試。')}
   source=await openFrames({track:info?.track&&{...info.track,file},list,async seek(target){
    if(Math.abs(reader.currentTime-target)>1e-4){
@@ -332,9 +366,9 @@ $('file').onchange=async e=>{
    const {time,target}=list[i]
    let people=[]
    try{
-    await source.draw(i,brush,sample.width,sample.height)
-    const {world,image}=await model.detect(sample,time*1000)
-    people=world.map((w,n)=>person(w,image[n],sample.width/sample.height))
+    await source.draw(i,brush,shot.width,shot.height)
+    const {world,image}=await model.detect(shot,time*1000)
+    people=world.map((w,n)=>person(w,image[n],shot.width/shot.height))
     failed=0
    }catch(error){
     if(signal.aborted)return
@@ -354,7 +388,7 @@ $('file').onchange=async e=>{
      $('transport').hidden=false
      $('source').hidden=false
      $('demo').hidden=true
-     body.rotation.set(.13,0,0)
+     body.rotation.set(.27,0,0)
      camera.zoom=1
      resize()
      display(found-1)
@@ -382,3 +416,69 @@ $('file').onchange=async e=>{
   reader.load()
  }
 }
+
+const picker=$('pitch')
+let samples=[]
+async function loadPitch(){
+ job?.abort()
+ job=new AbortController()
+ const {signal}=job
+ pause()
+ building=false
+ const selected=samples.find(item=>item.id===picker.value)
+ if(!selected)return
+ $('status').textContent='載入 Driveline 動捕資料…'
+ try{
+  const response=await fetch('./obp/'+selected.id+'.json',{signal})
+  const {ticks,keys,xyz}=await response.json()
+  if(signal.aborted)return
+  setup()
+  sample=selected
+  $('front').textContent='側視'
+  $('side').textContent='捕手'
+  $('rear').textContent='反側'
+  frames=ticks.map((tick,i)=>{
+   const points=[]
+   keys.forEach((key,j)=>points[key]=new T.Vector3(...xyz[i][j]).multiplyScalar(.001))
+   return {points,time:tick/360}
+  })
+  $('panel').hidden=false
+  $('transport').hidden=false
+  $('source').hidden=video.hidden=true
+  $('demo').hidden=true
+  $('events').hidden=false
+  $('progress').value=0
+  $('fit').textContent=''
+  $('status').textContent='OBP '+sample.id+' · 投手 '+sample.user+' · '+sample.hand+'投 '+sample.speed+' mph · 臂角 '+sample.angle+'°'
+  timeline.max=frames.length-1
+  body.rotation.set(.27,0,0)
+  camera.zoom=1
+  resize()
+  display(0)
+  $('play').click()
+ }catch(error){
+  if(!signal.aborted)$('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+ }
+}
+async function initSamples(){
+ try{
+  samples=await (await fetch('./obp/index.json')).json()
+  const groups=['一般高臂位','3/4','側投近似','最低臂位（未確認下勾）']
+  groups.forEach((name,i)=>{
+   const group=document.createElement('optgroup')
+   group.label=name
+   for(const item of samples.slice(i*3,i*3+3)){
+    group.append(new Option(name+' · '+item.hand+'投 '+item.angle+'°',item.id))
+   }
+   picker.append(group)
+  })
+  picker.onchange=loadPitch
+  if(!job){picker.value=samples[0].id;loadPitch()}
+ }catch{
+  if(!job)$('status').textContent='無法讀取示範清單，仍可匯入影片。'
+ }
+}
+$('events').querySelectorAll('button').forEach((button,i)=>{
+ button.onclick=()=>step(sample.events[i])
+})
+initSamples()

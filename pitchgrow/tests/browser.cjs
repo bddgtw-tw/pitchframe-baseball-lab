@@ -1,5 +1,6 @@
 // 瀏覽器實測：需要 Playwright 與一段自備的單人短片（3 秒內較快）。
 // node pitchgrow/tests/browser.cjs 單人影片.mp4 [無人影片.mp4]
+// ONLY=speed,view 可只跑其中幾項
 const {chromium}=require('playwright'),http=require('node:http'),fs=require('node:fs'),path=require('node:path')
 const root=path.resolve(__dirname,'../..'),[clip,empty]=process.argv.slice(2).map(f=>path.resolve(f))
 const TYPES={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.wasm':'application/wasm'}
@@ -72,7 +73,25 @@ const T={
   ok('重複載入記憶體穩定（MB）',r[4]-r[1]<3,r.join(' '))
  }
 }
+// 動捕示範、圖層與影片互相切換
+T.demo=async()=>{
+ const p=await open(),at=()=>p.evaluate(()=>+document.getElementById('time').value),max=()=>p.evaluate(()=>+document.getElementById('time').max)
+ await p.waitForFunction(()=>/^OBP/.test(document.getElementById('status').textContent))
+ const a=await at();await p.waitForTimeout(400);ok('動捕示範自動播放',a!==await at())
+ const end=await max();await p.click('#play');await seek(p,end-2);await p.click('#play');await p.waitForTimeout(500)
+ ok('動捕示範循環',await at()<end-2&&await p.textContent('#play')==='暫停')
+ const spots=[];for(const n of [0,1,2,3]){await p.locator('#events button').nth(n).click();spots.push(await at())}
+ ok('四個事件依序跳轉',spots.every((v,i)=>!i||v>spots[i-1]),spots.join(' '))
+ const c=await hash(p);await p.locator('#layers button').nth(1).click();const d=await hash(p);await p.locator('#layers button').nth(1).click()
+ ok('關節圖層可開關',c!==d&&c===await hash(p))
+ await p.setInputFiles('#file',clip);await p.waitForFunction(()=>/預設比例/.test(document.getElementById('status').textContent))
+ const id=await p.evaluate(()=>{const s=document.getElementById('pitch');s.value=s.querySelectorAll('optgroup option')[4].value;s.onchange();return s.value})
+ await p.waitForTimeout(2500);ok('建模中切回動捕',(await st(p)).startsWith('OBP '+id)&&!p.errs.length,p.errs.join())
+ await p.setInputFiles('#file',clip);const s=await done(p)
+ ok('再切回影片',/已完成/.test(s)&&await p.locator('#events').isHidden()&&!p.errs.length,s+p.errs)
+}
 if(empty)T.empty=async()=>{const p=await open();await p.setInputFiles('#file',empty);const s=await done(p);ok('無人畫面',/未辨識到/.test(s),s)}
-for(const [name,run] of Object.entries(T))try{await run()}catch(e){ok(name,false,e.message.slice(0,200))}
+const only=process.env.ONLY?.split(',')
+for(const [name,run] of Object.entries(T))if(!only||only.includes(name))try{await run()}catch(e){ok(name,false,e.message.slice(0,200))}
 await b.close();server.close();process.exit(failed?1:0)
 })()
