@@ -72,7 +72,7 @@ for hand in '右左':
     if '--repeat' not in sys.argv: best = best.drop_duplicates('user')
     for sp, p in best.head(10).iterrows():
         picks.append(keep(sp) | dict(pr=int(p.pr), both=int(p.both), score=round(p.score), why=why(sp)))
-        print(hand, sp, p.user, p.speed, p.angle, f'PR {p.pr:.1f} (both hands {p.both:.1f}) after {p.after:.2f}', picks[-1]['why'])
+        print(hand, sp, p.user, p.speed, p.angle, f'PR {int(p.pr)} (both hands {int(p.both)}) after {p.after:.2f}', picks[-1]['why'])
 picks.append(keep(FINISH) | {'why': '收尾完整', 'finish': True})
 if '--repeat' not in sys.argv:
     (OUT / 'picks.json').write_text(json.dumps(dict(ranked=index['ranked'], norms=index['norms'], pitches=picks), ensure_ascii=False, separators=(',', ':')))
