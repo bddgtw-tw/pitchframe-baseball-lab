@@ -6,6 +6,7 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
+import {finish,REST} from './pace.js?v=20261229j'
 import {createLens} from './lens.js?v=20261229j'
 const lens=createLens()
 const body=new T.Group()
@@ -169,15 +170,25 @@ const timeline=$('time')
 function showTime(){
  document.querySelector('output').textContent=frames[index].time.toFixed(2)+' / '+frames.at(-1).time.toFixed(2)
 }
-function display(i){
+// The pose between two recorded frames. The recordings hold 360 frames a second round release but only 90 at the end,
+// where slow playing would show single steps.
+const mid=[]
+function tween(a,b,t){
+ if(!t||!b)return a
+ a.points.forEach((p,i)=>{mid[i]=(mid[i]??p.clone()).lerpVectors(p,b.points[i],t)})
+ toy?.blend(mid,a.points,b.points,t)
+ return {...a,points:mid,facing:Object.fromEntries(Object.entries(a.facing).map(([k,q])=>[k,q.clone().slerp(b.facing[k],t)])),time:a.time+(b.time-a.time)*t}
+}
+function display(i,on=0){
  index=Math.max(0,Math.min(frames.length-1,i))
  const frame=frames[index]
  if(!frame)return
  timeline.value=index
- part=0
- pose(frame.points,frame)
+ part=index<frames.length-1?on:0
+ const now=part?tween(frame,frames[index+1],part):frame
+ pose(now.points,now)
  if(sample)showLesson()
- if(sample){motion.update(index,still());charts.place(index)}
+ if(sample){motion.update(index,still(),part);charts.place(index,part)}
  marks.show(sample&&!playing?sample.events.indexOf(index):-1,frames,sample)
  if(!playing)draw()
  if(frame.filled)$('hint').textContent='補格推估 · 請對照原片'
@@ -196,6 +207,7 @@ $('about').onclick=()=>$('info').showModal()
 $('info').onclick=e=>{if(e.target===$('info')||e.target.id==='close')$('info').close()}
 function pause(){
  mark(false)
+ $('slow').hidden=true
  cancelAnimationFrame(clock)
 }
 let steps=[] // where each of the five phases starts
@@ -248,16 +260,32 @@ $('play').onclick=()=>{
  marks.show(-1) // numbers only on a key moment that stands still
  // The recordings start and stop close to the pitch, so hold the first pose for a moment; the last one stays.
  let time=frames[index].time-(sample&&index===0?HOLD*Number($('speed').value):0)
- let last=performance.now()
+ let last=performance.now(),ending=null // set once the finish slows down
  function tick(now){
-  // Slow to a stop over the end of a recording instead of cutting off. The poses and the clock stay the recorded ones.
-  const left=(frames.at(-1).time-time)/Math.min(EASE,frames.at(-1).time-(sample?frames[sample.events[3]].time:0))
-  time+=(now-last)*.001*Number($('speed').value)*(sample?T.MathUtils.clamp(left,.12,1):1)
+  const speed=Number($('speed').value),end=frames.at(-1).time,release=sample?frames[sample.events[3]].time:Infinity
+  const MODE=window.ease??'B' // TRIAL
+  if(MODE==='old')time+=(now-last)*.001*speed*(sample?T.MathUtils.clamp((end-time)/Math.min(.25,end-release),.12,1):1)
+  else if(MODE==='A'){time+=(now-last)*.001*(time>=release?Math.min(speed,.5):speed);$('slow').hidden=time<release||speed<=.5}
+  else if(ending)time=ending.start+ending.at((now-ending.since)*.001)
+  else{
+   time+=(now-last)*.001*speed
+   if(sample){
+    const plan=finish(end-release,speed),start=release+plan.from
+    if(time>=start){
+     ending={...plan,start,since:now-(time-start)/speed*1000}
+     time=start+ending.at((now-ending.since)*.001)
+     $('slow').hidden=plan.pace>speed*.6
+    }
+   }
+  }
   last=now
   let i=index
-  while(frames[i+1]?.time<=time)i++
-  if(i!==index)display(i)
-  if(i===frames.length-1)return pause()
+  while(frames[i+1]?.time<=time+1e-6)i++
+  if(sample){
+   const a=frames[i],b=frames[i+1]
+   if(i!==index||b&&time>a.time)display(i,b&&MODE!=='old'?T.MathUtils.clamp((time-a.time)/(b.time-a.time),0,1):0)
+  }else if(i!==index)display(i)
+  if(i===frames.length-1&&!(ending&&now-ending.since<(ending.long+REST)*1000))return pause()
   const a=frames[index],b=frames[index+1]
   if(!sample&&a.points&&b.points&&b.time-a.time<=.13&&time>a.time){
    part=(time-a.time)/(b.time-a.time)
