@@ -31,6 +31,7 @@ video{position:absolute;left:10px;bottom:26px;width:19%;max-height:24%;border-ra
 #stage>small,#stage>span{position:absolute;pointer-events:none;font-size:12px;line-height:1.5;border-radius:8px;padding:0 6px;background:#102032b0}
 #hint{top:10px;left:8px;color:#ffd88c}#hint:empty{display:none}
 #legend{bottom:4px;right:8px;color:#9fe3ff}
+#stage>#caveat{bottom:4px;left:8px;max-width:calc(100% - 110px);color:#ffd08a}#caveat:empty{display:none}
 #demo{position:absolute;top:8px;left:8px;font-size:13px;background:#101827b8;z-index:1}
 #stage[aria-busy] canvas{opacity:.45}canvas{transition:opacity .15s}
 #tune{position:absolute;right:8px;top:8px;z-index:1;padding:0 16px;font-weight:650;background:#101827d0}#tune[aria-expanded=true]{border-color:var(--lime);color:var(--lime)}
@@ -44,7 +45,7 @@ video{position:absolute;left:10px;bottom:26px;width:19%;max-height:24%;border-ra
 #charts{display:flex;height:96px;border-top:1px solid #2c394c;background:#0e1420}.chart{position:relative;flex:1;min-width:0}.chart+.chart{border-left:1px solid #2c394c}
 .chart svg{display:block;width:100%;height:96px;touch-action:none;cursor:ew-resize}.chart text{font:600 12px system-ui;fill:#dbe6f7;stroke:none}.chart .event{stroke:#46566f;stroke-width:1}.chart .here{stroke:#fff}.chart .zero{stroke:#46566f;stroke-width:1;stroke-dasharray:2 4}.chart .now{stroke:#fff;stroke-width:1.5}
 #swap{position:absolute;right:0;top:0;min-height:44px;padding:0 10px 18px;border:0;background:none;font-size:12px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
-body.charts #legend{bottom:101px}body.charts video{bottom:122px}
+body.charts #legend,body.charts #caveat{bottom:101px}body.charts video{bottom:122px}
 nav{display:flex;gap:6px;margin:8px 0}nav>*{flex:1;min-width:0;padding:8px 2px}
 #viewbox{display:flex;gap:4px}#viewbox nav{margin:0;gap:4px}#views{flex:7}#lenses{flex:1}
 #viewbox button{padding:3px 0;min-height:48px;font-size:12px;line-height:1.25}
@@ -58,7 +59,7 @@ nav{display:flex;gap:6px;margin:8px 0}nav>*{flex:1;min-width:0;padding:8px 2px}
 #transport div{flex:1;min-width:0;position:relative}#transport select{width:62px;padding:0 18px 0 7px}#pace{color:#eef4ff;position:relative;padding:0;border:0;background:none;margin:0}#slow{position:absolute;inset:0;display:grid;place-items:center;border-radius:12px;background:var(--card);border:1px solid var(--lime);color:var(--lime);font-weight:700;pointer-events:none}#slow[hidden]{display:none}
 output{position:absolute;top:-8px;left:2px;font:11px monospace}
 #time{display:block;width:100%;height:44px;margin:0;accent-color:var(--lime)}
-#lesson strong{color:#b6f785;font-size:18px}#lesson p{margin:3px 0 7px}#lesson dl{display:flex;gap:8px;margin:0}#lesson dl div{flex:1}
+#lesson strong{color:#b6f785;font-size:18px}#lesson p{margin:3px 0 7px}#lesson dl{display:flex;flex-wrap:wrap;gap:8px;margin:0}#lesson dl div{flex:1;min-width:6.5em}
 #lesson dt{font-size:12px;color:#a0b1cc}#lesson dd{margin:0;font-weight:650;white-space:nowrap}#lesson small{font-size:12px;display:block;line-height:1.4}
 dialog{color:inherit;background:#121a28;border:1px solid #2c394c;border-radius:20px;padding:0 16px 20px;width:min(720px,calc(100vw - 32px));max-height:86svh;overscroll-behavior:contain}
 dialog::backdrop{background:#05080dc0}
@@ -101,7 +102,7 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}
 <div id="status" role="status"></div>
 <progress id="progress" value="0" max="1"></progress>
 <div id="panel">
-<div id="stage"><button id="demo">切換至站姿</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><small id="viewnote" class="unseen" aria-live="polite"></small><span id="hint"></span><span id="legend"><span style="color:#5ed6ff">●</span> 左　<span style="color:#ffbb68">●</span> 右</span>
+<div id="stage"><button id="demo">切換至站姿</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><small id="viewnote" class="unseen" aria-live="polite"></small><span id="hint"></span><small id="caveat"></small><span id="legend"><span style="color:#5ed6ff">●</span> 左　<span style="color:#ffbb68">●</span> 右</span>
 <button id="tune" aria-expanded="false" aria-controls="layers">圖層</button><div id="charts" hidden></div></div>
 <div id="controls">
 <div id="layers" role="group" aria-label="圖層"></div>
@@ -117,21 +118,22 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}
 <small id="facts"></small><small id="slope"></small>
 <section id="lesson" aria-live="polite" hidden></section>
 <div class="key"><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M3 7h38"/></svg>手的實測路徑</span><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M4 7h38" stroke-dasharray=".1 9"/></svg>推估球路</span></div>
-<small>白線是重心，由 Driveline 依體節模型計算，不是直接量到。紫色是往本壘的前進，青色是高度。點人物的關節可以看它的軌跡。順序圖每條線都以自己的最快速度為頂點，圓點越早代表越早到最快。步幅、髖肩分離、手臂後仰與前膝伸直是 Driveline 公布的數值，弧線照數值畫，和肢體可能略有出入。抬腿與軀幹前傾由關節位置計算。</small>
+<small>白線是重心，由 Driveline 依體節模型計算，不是直接量到。紫色是往本壘的前進，青色是高度。點人物的關節可以看它的軌跡。順序圖畫的是骨盆旋轉、軀幹旋轉、手肘伸直、肩內旋四種速度，每條線各自以自己的最快速度為頂點，只比較誰先到最快、不比大小；圓點越早代表越早到最快。手肘伸直的最快略早於肩內旋是正常的。步幅、髖肩分離、肩外旋（手臂後仰）與前膝蹬直幅度是 Driveline 公布的數值，弧線照數值畫，和肢體可能略有出入。抬腿與畫面上的軀幹前傾由關節位置計算。</small>
 <p><a href="compare.html">雙片比較與量角 ↗</a></p>
 <small>人偶身上的黑線跟著身體轉：胸口、腹部和骨盆的橫線錯開，就是上下半身的扭轉。前臂的直線從手肘順著轉到手掌正面，中間是推算的。小腿的直線跟著膝蓋轉。</small>
 <h3>姿勢 PR 怎麼算</h3>
-<small>Driveline 沒有替投球打分數。這是我們用他們的數據訂的姿勢分數，不是 Driveline 認證，也不是標準答案。球速不計分。<br>
-滿分 100：髖肩分離 20、前膝在落地到放球之間伸直 20、重心往前最快速度 15、手臂負擔低 15、步幅 10、放球時軀幹前傾 10、骨盆比軀幹先轉到最快 10。除了最後一項，每項看贏過多少投手，贏過 80% 就滿分，再極端也不加分。手臂負擔是手肘與肩膀的力矩，已依體重、身高與球速校正；負擔低不等於不會受傷。<br>
-前膝伸直、髖肩分離、軀幹前傾與球速有關，有研究支持，但關聯不強。重心速度與步幅的依據主要是這批數據。權重是我們的判斷，換一種權重，名次會變。<br>
-PR 是贏過多少同樣投球手的球：PR 95 表示分數高於 95% 的球。只比量測夠穩的球，右投 212 球、65 位投手，左投 59 球、18 位投手。每位投手只取最高分的一球，左右投各 10 球。左投球數少，PR 95 以上只有 2 球，其餘依分數往下補。<br>
-「收尾短」是放球後錄不到 0.2 秒。臂位依 Driveline 的臂角分：低於 35° 是低臂位，50° 以上是高臂位。縮圖都是放球瞬間、從本壘看過去、同一比例。</small>
+<small>Driveline 的公開資料裡沒有姿勢分數。PR 是我們用這批數據自訂加權的選球指數，用來排出示範順序，不是姿勢優劣、控球或安全分數，不是 Driveline 認證，也不是標準答案。球速不計分。<br>
+滿分 100：前腳剛落地時的髖肩分離 20、前膝落地到放球的蹬直幅度 20、重心往本壘的最快速度 15、校正後手臂力矩低 15、步幅 10、放球時胸廓前傾 10、骨盆比軀幹先轉到最快 10。除了最後一項，每項看贏過多少投手，贏過 80% 就滿分，再極端也不加分。手臂力矩是 Driveline 用動作捕捉模型估計的手肘與肩膀力矩，已依體重、身高與球速校正，是和這批投手相比的相對值，不是受傷機率；力矩低不代表不會受傷。<br>
+前膝蹬直、髖肩分離、軀幹前傾在大學與職業投手的研究中和球速有關，但關聯不強，而且是相關，不是因果。重心速度與步幅的依據主要是這批數據。權重是我們的判斷，換一種權重，名次會變。<br>
+胸廓前傾是 Driveline 用胸廓座標量的；畫面上的軀幹前傾是髖到肩的連線。兩者可差 10 到 20°，不能直接對照，計分用的是胸廓前傾。<br>
+PR 是贏過多少同樣投球手的球：左投和右投分開算，PR 95 表示分數高於同手 95% 的球。只比量測夠穩的球，右投 212 球、65 位投手，左投 59 球、18 位投手。每位投手只取最高分的一球，左右投各 10 球。左投球數少，PR 95 以上只有 2 球，其餘依分數往下補。<br>
+「收尾短」是放球後錄不到 0.2 秒。臂角數值來自 Driveline 的 arm_slot（放球時前臂的角度）；低於 35° 叫低臂位、35 到 50° 叫中臂位、50° 以上叫高臂位，是我們為了方便瀏覽自己訂的分法，不是 Driveline 的分類，也不能直接和其他研究的度數比較。縮圖都是放球瞬間、從本壘看過去、同一比例。</small>
 <h3>Driveline 示範來源與使用限制</h3>
 <small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。選球只放左右投各 10 球，另加一球看收尾。多數錄影在放球後約 0.2 秒就結束，那時身體還在動。所以播放時放球後會慢下來再停住，速度鍵顯示「慢放」。只有播放速度變慢，姿勢仍是實測，兩格之間補順。<br>
-實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，上臂與大腿的扭轉（手肘、膝蓋兩側的標記點），關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：人偶外形與粗細、脊椎彎曲、手指握法、手套的形狀與開合、棒球位置與飛行路線（只有球速是實測）。資料裡沒有球，也沒有球的轉動。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
-投手為 18 到 28 歲，數字是他們的實際動作，不是兒童的標準，也不是評分。<br>
+實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，上臂與大腿的扭轉（手肘、膝蓋兩側的標記點），關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：人偶外形與粗細、脊椎彎曲、手指握法、手套的形狀與開合、棒球位置與飛行路線（只有球速是實測；飛行只算重力，不代表實際的控球、進壘點或轉速）。資料裡沒有球，也沒有球的轉動。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
+投手約 17 到 28 歲，含高中投手。OBP v1 共 100 位投手、411 球，全部是快速球，多數是大學投手，也有高中、獨立聯盟與小聯盟投手；本頁收錄其中 392 球。數字是他們的實際動作，不是兒童的標準，也不是評分。<br>
 動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small>
-<h3>匯入影片</h3><small>建議使用 3–5 秒單人全身影片，僅在裝置上分析。</small><p id="fit"></p><p><small>個人影片：補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
+<h3>匯入影片</h3><small>建議使用 3–5 秒單人全身影片，僅在裝置上分析。</small><p id="fit"></p><p><small>個人影片：用 MediaPipe 單鏡頭推估姿勢，角度僅供參考，不是精準量測。補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
 </dialog>
-<script src="ai.js"></script><script type="module" src="replay.js?v=20261229k"></script>
+<script src="ai.js"></script><script type="module" src="replay.js?v=20261229m"></script>
 </html>

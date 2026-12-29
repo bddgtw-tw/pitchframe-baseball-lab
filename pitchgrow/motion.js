@@ -1,7 +1,7 @@
 // How the body travels: the centre of mass and any one joint as a path in 3D, and two small charts under the picture.
 // Centre of mass and speeds come from Driveline (see scripts/obp/motion.py); joints are the measured ones.
 import * as T from './three.js'
-import {heightAt} from './mound.js?v=20261229k'
+import {heightAt} from './mound.js?v=20261229m'
 export const AHEAD='#c9a2ff',RISE='#4fe0d0'
 const JOINT='#ff8fcf'
 const names={0:'頭',11:'左肩',12:'右肩',13:'左肘',14:'右肘',15:'左腕',16:'右腕',23:'左髖',24:'右髖',25:'左膝',26:'右膝',27:'左踝',28:'右踝',31:'左腳尖',32:'右腳尖'}
@@ -117,7 +117,7 @@ export function createMotion(parent,stage){
  }
 }
 // ---- charts
-const NS='http://www.w3.org/2000/svg',PARTS=[['骨盆','#7db7ff'],['軀幹','#8be38f'],['手肘','#ffd166'],['肩膀','#ff8a7a']]
+const NS='http://www.w3.org/2000/svg',PARTS=[['骨盆轉','#7db7ff'],['軀幹轉','#8be38f'],['肘伸直','#ffd166'],['肩內旋','#ff8a7a']] // pelvis and trunk about their long axis, elbow extension, shoulder internal rotation
 const draw=(points)=>'M'+points.map(([x,y])=>x.toFixed(1)+' '+y.toFixed(1)).join('L')
 // jump(frame) moves the replay.
 export function createCharts(box,jump){
@@ -140,7 +140,7 @@ export function createCharts(box,jump){
   svg.onpointermove=e=>{if(svg.hasPointerCapture(e.pointerId))go(e)}
   return {wrap,svg}
  }
- const speed=make('speedchart','重心速度，往本壘與上下'),order=make('orderchart','啟動順序，各部位轉速')
+ const speed=make('speedchart','重心速度，往本壘與上下'),order=make('orderchart','最快轉速順序：骨盆旋轉、軀幹旋轉、手肘伸直、肩內旋，每條線各自以自己的最快速度為頂點，只比先後不比大小')
  const swap=document.createElement('button')
  swap.id='swap'
  swap.onclick=()=>{travel=!travel;render()}

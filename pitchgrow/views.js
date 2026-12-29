@@ -1,7 +1,7 @@
 // Seven standard views, as in 3D modelling tools, each flat or through a real lens. "Front" faces the pitcher from home plate, whichever hand
 // they throw with; for an imported clip it is the direction the phone filmed from.
 import * as T from './three.js'
-import {FOCAL} from './lens.js?v=20261229k'
+import {FOCAL} from './lens.js?v=20261229m'
 const Q=Math.PI/2
 export const views=[
  {id:'iso',name:'立體',turn:[Math.atan(Math.SQRT1_2),Q/2]},
