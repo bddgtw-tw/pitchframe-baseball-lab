@@ -1,6 +1,6 @@
 import * as T from './three.js'
-import {spin} from './release.js?v=20261229n'
-import {BALL,GRIP} from './measured.js?v=20261229n'
+import {spin} from './release.js?v=20261229p'
+import {BALL,GRIP} from './measured.js?v=20261229p'
 // The dataset has no ball. Before release it is placed in the throwing hand; after release it flies at the
 // recorded pitch speed toward the middle of the zone, with gravity and no drag. Both are estimates, and so is its spin.
 const MPH=.44704,G=9.81
@@ -46,7 +46,7 @@ export function createBall(parent){
  let path,release,side,arrival,hold,left
  const turn=f=>side?f.facing.handR:f.facing.handL,held=f=>hold(f.time-release,side).applyQuaternion(turn(f)).add(f.points[15+side])
  return {
-  group,trail,carried,flown,
+  group,rim,trail,carried,flown,
   load(frames,from,index,right,plate,speed,place=()=>GRIP.clone()){
    hold=place // where the hand holds it, by the time from release
    side=right?1:0
