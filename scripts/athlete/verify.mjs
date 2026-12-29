@@ -1,8 +1,9 @@
+// node verify.mjs [STRIDE OFFSET]: every STRIDE-th pitch, so four can run side by side.
 // Measures the finished skin, not the inputs: every number comes from the deformed vertices of every frame.
 import fs from 'fs'
 const R=new URL('../../',import.meta.url).pathname+'pitchgrow/'
 const T=await import(R+'three.js')
-const {unpack,createRig}=await import(R+'athlete/athlete.js')
+const {readFrames}=await import(R+'measured.js'),{unpack,createRig,readAxes}=await import(R+'athlete/athlete.js')
 const read=f=>JSON.parse(fs.readFileSync(f))
 const b=fs.readFileSync(R+'athlete/athlete.bin'),asset=unpack(read(R+'athlete/athlete.json'),b.buffer.slice(b.byteOffset,b.byteOffset+b.length))
 const {rig:info,geometry:g}=asset,P=g.attributes.position.array,SI=g.attributes.skinIndex.array,SW=g.attributes.skinWeight.array,n=info.vertices
@@ -20,7 +21,7 @@ function affine(ids,out){
 const V=a=>new T.Vector3(...a)
 const rows=[],worst={joint:0,dir:{},pos:{},twist:0}
 const stats={};const add=(k,v)=>{(stats[k]??=[]).push(v)}
-const index=read(R+'obp/index.json').pitches
+const D=R+'obp',index=read(D+'/index.json').pitches.filter((_,i)=>i%(+process.argv[2]||1)===(+process.argv[3]||0))
 const limb=(a,S)=>[0,1,2,3].map(i=>a+i+S)
 const sets={head:pick(is('head')),chest:pick(is('chest'),.93),pelvis:pick(is('pelvis'),.9)}
 for(const S of 'LR'){sets['hand'+S]=pick(is('hand'+S));sets['foot'+S]=pick(is('foot'+S))
@@ -33,12 +34,11 @@ info.side.L&&['L','R'].forEach((S,s)=>{const j=info.side[S].j;for(const [k,a,b] 
  ring[k+S]=Array.from({length:n},(_,i)=>i).filter(i=>Math.abs(V([P[i*3],P[i*3+1],P[i*3+2]]).sub(p).dot(d))<.012&&wt(i,x=>fam.test(x)&&x.endsWith(S))>.9)}})
 console.log(Object.entries(sets).map(([k,v])=>k+':'+v.length).join(' '));
 let frames=0;const t0=performance.now();let solveTime=0
-const out=new Float32Array(n*3),only=process.argv[2]?+process.argv[2]:1
+const out=new Float32Array(n*3)
 for(const it of index){
- const d=read(R+'obp/'+it.id+'.json')
- const fr=d.ticks.map((t,i)=>{const points=[],facing={};d.keys.forEach((k,j)=>points[k]=new T.Vector3(...d.xyz[i][j]).multiplyScalar(.001));d.parts.forEach((q,j)=>facing[q]=new T.Quaternion(...d.turn[i][j]).normalize());return {points,facing,time:t/360}})
- const rig=createRig(asset,d.body,it.hand==='右');rig.study(fr)
- for(const f of fr){
+ const d=read(D+'/'+it.id+'.json'),fr=readFrames(d)
+ const rig=createRig(asset,d.body,it.hand==='右');const ax=readAxes(d);rig.study(fr,ax);rig.tailor(fr)
+ for(const [fi,f] of fr.entries()){
   const a=performance.now();rig.solve(f.points,f.facing);solveTime+=performance.now()-a;frames++
   const E=rig.matrices.map(m=>m.elements)
   for(let i=0;i<n;i++){let x=0,y=0,z=0;const u=P[i*3],v=P[i*3+1],w=P[i*3+2];for(let k=0;k<4;k++){const q=SW[i*4+k]/255;if(!q)continue;const e=E[SI[i*4+k]];x+=q*(e[0]*u+e[4]*v+e[8]*w+e[12]);y+=q*(e[1]*u+e[5]*v+e[9]*w+e[13]);z+=q*(e[2]*u+e[6]*v+e[10]*w+e[14])}out[i*3]=x;out[i*3+1]=y;out[i*3+2]=z}
@@ -58,19 +58,16 @@ for(const it of index){
     // midpoint between the inner and outer side, as Driveline centres its joints
     const m=rig.matrices[rig.id[k+S]],ax=(k==='elbow'?r.elbow:k==='knee'?r.knee:new T.Vector3(1,0,0).applyQuaternion(k==='wrist'?r.hand:r.foot)).clone().transformDirection(m)
     for(const i of ids){const v=V([out[i*3],out[i*3+1],out[i*3+2]]).sub(p[at+s]).dot(ax);x0=Math.min(x0,v);x1=Math.max(x1,v)}
-    add('skin centre '+k,Math.abs(x0+x1)/2*1000);add('skin width '+k,((x1-x0)-d.body[k])*1000)}
+    add('skin centre '+k,Math.abs(x0+x1)/2*1000);{const e=Math.abs((x1-x0)-d.body[k])*1000;add('skin width '+k,e)}}
    const bone=(a,b,k)=>{const L=p[a+s].distanceTo(p[b+s]);const m=rig.matrices[rig.id[k+'0'+S]],m2=rig.matrices[rig.id[k+'3'+S]];const [ja,jb]={upper:['shoulder','elbow'],fore:['elbow','wrist'],thigh:['hip','knee'],shank:['knee','ankle']}[k]
     const A=r.p[ja].clone().applyMatrix4(m),B=r.p[jb].clone().applyMatrix4(m2);add('bone '+k,Math.abs(A.distanceTo(B)-L)*1000);add('joint rig '+ja,A.distanceTo(p[a+s])*1000);add('joint rig '+jb,B.distanceTo(p[b+s])*1000)
     add('axis '+k,B.sub(A).angleTo(p[b+s].clone().sub(p[a+s]))*deg)}
    bone(11,13,'upper');bone(13,15,'fore');bone(23,25,'thigh');bone(25,27,'shank')
-   // hinge: the elbow and knee must fold in the plane the three joints make
-   for(const [k,a,b,c,seg,rx] of[['elbow',11,13,15,'upper',r.elbow],['knee',23,25,27,'thigh',r.knee]]){const u=p[b+s].clone().sub(p[a+s]).normalize(),w=p[c+s].clone().sub(p[b+s]).normalize(),h=u.clone().cross(w),bend=Math.asin(Math.min(1,h.length()))*deg
-    if(bend<30)continue;const seg0=V(info.side[S].j[k]).sub(V(info.side[S].j[k==='elbow'?'shoulder':'hip'])).normalize();const got=rx.clone().addScaledVector(seg0,-rx.dot(seg0)).normalize().transformDirection(rig.matrices[rig.id[seg+'3'+S]]);add('hinge '+k,got.angleTo(h.normalize())*deg)}
-   for(const [k,v] of Object.entries(rig.report[S]))add('step '+k,Math.abs(v)*deg/3)
+   if(ax)for(const [k,a,b,seg,rx,j,sg] of[['upper arm',11,13,'upper',r.elbow,0,-1],['thigh',23,25,'thigh',r.knee,2,1]]){const u=p[b+s].clone().sub(p[a+s]).normalize(),fl=v=>v.clone().addScaledVector(u,-v.dot(u)).normalize()
+    add('twist '+k,fl(rx.clone().transformDirection(rig.matrices[rig.id[seg+'3'+S]])).angleTo(fl(ax[fi][j+s].clone().multiplyScalar(sg)))*deg)}
+   for(const [k,v] of Object.entries(rig.report[S]))add('step '+k,Math.abs(v)*deg)
   })
  }
 }
 console.log('frames',frames,'solve ms/frame',(solveTime/frames).toFixed(3),'total s',((performance.now()-t0)/1000).toFixed(1))
-const csv=['項目,平均,最大']
-for(const k of Object.keys(stats).sort()){const v=stats[k];let s=0,m=-1e9;for(const x of v){s+=x;m=Math.max(m,x)};console.log(k.padEnd(22),(s/v.length).toFixed(3),m.toFixed(3));csv.push([k,(s/v.length).toFixed(3),m.toFixed(3)])}
-fs.writeFileSync(process.env.OUT||'/dev/null',csv.join('\n'))
+for(const k of Object.keys(stats).sort()){const v=stats[k];let s=0,m=-1e9;for(const x of v){s+=x;m=Math.max(m,x)};console.log(k.padEnd(22),(s/v.length).toFixed(3),m.toFixed(3))}

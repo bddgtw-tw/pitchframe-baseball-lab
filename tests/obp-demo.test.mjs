@@ -113,3 +113,5 @@ assert.ok(fastest<4&&jerk<25)
  for(const [name,v] of Object.entries(off)){v.sort((a,b)=>a-b);console.log(name+' drawn vs dataset: median '+v[v.length>>1].toFixed(1)+'°, max '+v.at(-1).toFixed(1)+'°')}
  assert.ok(off.elbow.at(-1)<6&&off.trunk.at(-1)<.5)
 }
+
+await import('./athlete.test.mjs')

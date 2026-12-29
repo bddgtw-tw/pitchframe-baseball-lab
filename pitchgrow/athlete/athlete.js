@@ -11,21 +11,20 @@ const angle=(a,b,axis)=>Math.atan2(a.clone().cross(b).dot(axis),a.dot(b))
 const about=(axis,a)=>Q().setFromAxisAngle(axis,a)
 const frame=(x,y)=>{const u=flat(x,y);return Q().setFromRotationMatrix(new T.Matrix4().makeBasis(u,y,u.clone().cross(y)))}
 const basis=m=>Q().setFromRotationMatrix(new T.Matrix4().makeBasis(...[0,1,2].map(i=>V(m[0][i],m[1][i],m[2][i]))))
-export const BALL=.0366
 export const GRIP=V(0,.128,.05) // ball centre from the wrist, in the hand's frame (estimated)
 
-// The axes of a demo file, one row per frame. Files that store changes from row to row are told apart by `coded`.
-export function readAxes({axis},coded=false){
+// The elbow and knee lines of a demo file, one row per frame. Each row holds the change since the row before.
+export function readAxes({axis}){
  if(!axis)return null
  let sum
  return axis.map(row=>{
-  sum=coded&&sum?sum.map((v,j)=>v.map((n,k)=>n+row[j][k])):row
+  sum=sum?sum.map((v,j)=>v.map((n,k)=>n+row[j][k])):row
   return sum.map(v=>V(...v).normalize())
  })
 }
-export async function loadAthlete(url=new URL('./athlete.json',import.meta.url)){
+export async function loadAthlete(url=new URL('./athlete.json?v=20261229g',import.meta.url)){
  const rig=await (await fetch(url)).json()
- return unpack(rig,await (await fetch(new URL('./athlete.bin',url))).arrayBuffer())
+ return unpack(rig,await (await fetch(new URL('./athlete.bin'+new URL(url).search,url))).arrayBuffer())
 }
 export function unpack(rig,buffer){
  const n=rig.vertices,g=new T.BufferGeometry()
