@@ -152,3 +152,13 @@ for(const pick of picks){
  for(const file of ['thumbs/'+pick.id+'.webp','motion/'+pick.id+'.json'])assert.ok(fs.existsSync(path.join(dir,'obp',file)),file)
 }
 console.log('short list: '+picks.length+' pitches')
+// Slowing the finish: leaves release at the chosen speed, never runs back, and ends on the last recorded pose.
+const {finish,when}=await load('pace.js')
+for(const {after} of picks)for(const speed of [.1,.25,.5,1]){
+ const f=finish(after,speed),steps=Array.from({length:1001},(_,i)=>f.from+f.at(f.long*i/1000))
+ assert.ok(f.from>=0&&steps.every((v,i)=>!i||v>=steps[i-1]-1e-9))
+ assert.ok(Math.abs(f.at(1e-5)/1e-5-speed)<.01)
+ assert.ok(Math.abs(steps[1000]-after)<1e-9)
+ for(const x of [.02,.08,.11])assert.ok(Math.abs(f.at(when(f,x))-x)<1e-6||x>after-f.from)
+}
+console.log('finish checks passed')

@@ -19,3 +19,9 @@ export function finish(left,speed){
   return pace*t+(speed-pace)*(t<drop?t-drop*ramp(t/drop):drop/2)
  }}
 }
+// How long after the slowing starts `x` seconds of recording have passed: playing can begin in the middle of the finish.
+export function when({at,long},x){
+ let low=0,high=long
+ for(let i=0;i<40;i++){const t=(low+high)/2;at(t)<x?low=t:high=t}
+ return high
+}
