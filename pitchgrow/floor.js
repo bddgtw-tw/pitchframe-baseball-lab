@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {createMound,groundLevel,heightAt} from './mound.js?v=20261229c'
 
 function matTexture(showDirection){
  const canvas=document.createElement('canvas')
@@ -45,7 +46,36 @@ function matTexture(showDirection){
  return texture
 }
 
-export function createFloor(parent){
+function paintTexture(width,height,draw){
+ const canvas=document.createElement('canvas')
+ canvas.width=width
+ canvas.height=height
+ draw(canvas.getContext('2d'))
+ const texture=new T.CanvasTexture(canvas)
+ texture.colorSpace=T.SRGBColorSpace
+ texture.anisotropy=4
+ return texture
+}
+// Edge of the level ground, readable when the camera is level too: 25 cm ticks and arrows to home plate.
+const edgeTexture=side=>paintTexture(1600,28,ctx=>{
+ ctx.fillStyle='#24495a'
+ ctx.fillRect(0,0,1600,28)
+ ctx.fillStyle='#78b5c5'
+ ctx.fillRect(0,0,1600,4)
+ for(let x=0;x<=1600;x+=100)ctx.fillRect(x-2,0,4,x%200?12:20)
+ ctx.strokeStyle='#cefd90'
+ ctx.lineWidth=4
+ for(let x=350;x<1600;x+=400){
+  ctx.beginPath()
+  ctx.moveTo(x-6*side,8)
+  ctx.lineTo(x+6*side,15)
+  ctx.lineTo(x-6*side,22)
+  ctx.stroke()
+ }
+})
+export function createFloor(body){
+ const parent=new T.Group()
+ body.add(parent)
  const mats=[matTexture(false),matTexture(true)]
  const floor=new T.Mesh(new T.PlaneGeometry(4,2.5),new T.MeshBasicMaterial({
   map:mats[0],transparent:true,depthWrite:false
@@ -64,23 +94,34 @@ export function createFloor(parent){
   parent.add(shadow)
   return shadow
  })
- // OBP was thrown off a mound: ground is [rear x, rear y, lead x, lead y] under the two planted feet.
- return (points,height,obp,ground)=>{
-  const slope=ground?(ground[3]-ground[1])/(ground[2]-ground[0]):0
-  const level=x=>ground?ground[1]+slope*(x-ground[0]):height
-  floor.position.y=level(0)
-  floor.rotation.set(-Math.PI/2,0,0).order='ZYX'
-  floor.rotation.z=Math.atan(slope)
-  floor.material.map=mats[Number(obp)]
+ const stage=new T.Group()
+ stage.visible=false
+ parent.add(stage)
+ const edges=[1,-1].map(side=>new T.MeshBasicMaterial({map:edgeTexture(side)}))
+ const plain=new T.MeshBasicMaterial({color:0x19364a})
+ const slab=new T.Mesh(new T.BoxGeometry(4,.07,2.5),[plain,plain,plain,plain,...edges])
+ stage.add(slab)
+ const shape=createMound(stage)
+ const update=(points,height,mound)=>{
+  stage.visible=!!mound
+  if(mound){
+   shape(mound)
+   height=groundLevel(mound)
+   slab.position.set(mound.rubber+1.3,height-.036,mound.middle)
+  }
+  floor.position.set(mound?mound.rubber+1.3:0,height,mound?mound.middle:0)
+  floor.material.map=mats[Number(!!mound)]
   shadows.forEach((shadow,i)=>{
    const ankle=points[27+i],toe=points[31+i]
    shadow.position.copy(ankle).lerp(toe,.4)
-   const under=level(shadow.position.x)
+   const under=mound?heightAt(mound,shadow.position.x):height
    const gap=Math.max(0,ankle.y-under-.09)
-   shadow.position.y=under+.004
+   shadow.position.y=under+.006
    shadow.rotation.set(-Math.PI/2,0,Math.atan2(ankle.z-toe.z,toe.x-ankle.x),'YXZ')
    shadow.scale.set(.27+gap*.13,.145+gap*.1,1)
    shadow.material.uniforms.strength.value=.92/(1+gap*8)
   })
  }
+ update.group=parent
+ return update
 }

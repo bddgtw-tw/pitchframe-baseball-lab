@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {BALL,GRIP} from './measured.js?v=20261229'
+import {BALL,GRIP} from './measured.js?v=20261229c'
 // The dataset has no ball. Before release it is placed in the throwing hand; after release it flies at the
 // recorded pitch speed toward the middle of the zone, with gravity and no drag. Both are estimates.
 const MPH=.44704,G=9.81
@@ -25,8 +25,12 @@ export function createBall(parent){
  // A rim keeps a white ball readable against a white hand.
  const rim=new T.Mesh(new T.SphereGeometry(BALL*1.2,24,16),new T.MeshBasicMaterial({color:0xff7a2f,side:T.BackSide}))
  ball.add(rim)
- const trail=new T.Mesh(new T.CylinderGeometry(BALL*.75,BALL*.12,1,12),new T.MeshBasicMaterial({color:0xff9a55,transparent:true,opacity:.45,depthWrite:false}))
- group.add(trail)
+ // Fading copies of the ball at equal time steps, so spacing shows speed.
+ const ghosts=[.3,.2,.13,.08].map(opacity=>{
+  const g=new T.Mesh(new T.SphereGeometry(BALL,20,14),new T.MeshBasicMaterial({color:0xffe9d6,transparent:true,opacity,depthWrite:false}))
+  group.add(g)
+  return g
+ })
  let path,release,side
  const held=f=>GRIP.clone().applyQuaternion(side?f.facing.handR:f.facing.handL).add(f.points[15+side])
  return {
@@ -42,16 +46,16 @@ export function createBall(parent){
    if(t<=0){
     ball.position.copy(held(frame))
     ball.quaternion.copy(side?frame.facing.handR:frame.facing.handL)
-    trail.visible=false
+    for(const g of ghosts)g.visible=false
     return
    }
-   const now=path(t),past=path(Math.max(0,t-.02)),d=now.clone().sub(past)
-   ball.position.copy(now)
+   ball.position.copy(path(t))
    ball.rotation.set(0,0,t*2*Math.PI*36) // about 2200 rpm of backspin, for looks only
-   trail.visible=true
-   trail.position.copy(now).lerp(past,.5)
-   trail.scale.y=d.length()
-   trail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize())
+   ghosts.forEach((g,i)=>{
+    const before=t-(i+1)/300
+    g.visible=before>0
+    if(g.visible)g.position.copy(path(before))
+   })
   }
  }
 }

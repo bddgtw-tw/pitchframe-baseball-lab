@@ -53,3 +53,35 @@ for(const pitch of list.pitches){
 }
 assert.ok(BALL>.036&&BALL<.0375)
 console.log(`OBP demo checks passed for ${list.pitches.length} pitches`)
+// Standard views: which side of the pitcher faces the camera (+z), and level or plumb to the throw (+x).
+const {views,rotation}=await load('views.js')
+const seen=(id,kind,x,y,z)=>new T.Vector3(x,y,z).applyEuler(new T.Euler(...rotation(id,kind),0))
+for(const [id,...side] of [['front',1,0,0],['back',-1,0,0],['right',0,0,1],['left',0,0,-1],['top',0,1,0],['bottom',0,-1,0]])
+ assert.ok(seen(id,'pitch',...side).z>1-1e-9,id)
+for(const id of ['front','back','right','left'])assert.ok(seen(id,'pitch',0,1,0).y>1-1e-9,id+' is not level')
+assert.ok(['x','y','z'].every((axis,i)=>Math.abs(seen('iso','pitch',...[0,1,2].map(k=>+(k===i))).z-1/Math.sqrt(3))<1e-9))
+assert.ok(seen('front','clip',0,0,1).z>1-1e-9&&seen('right','clip',-1,0,0).z>1-1e-9)
+assert.equal(views.length,7)
+console.log('Standard view checks passed')
+
+// Mound: both planted soles rest on the measured ramp.
+const {heightAt,moundCorners}=await load('mound.js')
+const {subject,reach}=await load('views.js')
+let gap=0
+for(const pitch of list.pitches){
+ const data=read(pitch.id+'.json'),frames=readFrames(data),m=data.mound
+ assert.ok(m.slope>2&&m.slope<5&&m.line[0][1]===m.line[1][1]&&m.line[2][1]<m.line[1][1])
+ const right=pitch.hand==='右',at=(f,left)=>{const p=f.points[left?27:28];return p.y-(left?data.body.soleL:data.body.soleR)-heightAt(m,p.x)}
+ // Median over the time each foot is planted: rear before the leg lift, lead from landing to release.
+ const middle=(a,b,left)=>{const v=frames.slice(a,b).map(f=>at(f,left)).sort((x,y)=>x-y);return Math.abs(v[v.length>>1])}
+ const e=pitch.events,g=[middle(0,Math.max(2,e[0]>>1),!right),middle(e[2],e[3]+1,right)]
+ gap=Math.max(gap,...g);if(process.argv[2])console.log(pitch.id,g)
+ // Every frame stays inside the fitted picture in all seven views.
+ const s=subject(frames,moundCorners(m))
+ for(const {id} of views){
+  const e=new T.Euler(...rotation(id,'pitch'),0),[w,h]=reach(s,e.x,e.y)
+  for(const f of frames)f.points.forEach(p=>{const q=p.clone().sub(s.centre).applyEuler(e);assert.ok(Math.abs(q.x)<w&&Math.abs(q.y)<h)})
+ }
+}
+assert.ok(gap<.025,'sole off the mound by '+gap)
+console.log('Mound checks passed, soles within '+(gap*1000).toFixed(0)+' mm')
