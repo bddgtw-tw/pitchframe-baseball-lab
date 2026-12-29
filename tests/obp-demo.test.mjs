@@ -137,3 +137,13 @@ for(const pitch of list.pitches){
  }
 }
 console.log('Key moment checks passed for '+checked+' arcs')
+// The short list on the page: every pitch is in the full data, unchanged, with its picture and movement data.
+const picks=read('picks.json').pitches
+assert.equal(new Set(picks.map(p=>p.user)).size,picks.length)
+for(const pick of picks){
+ const full=list.pitches.find(p=>p.id===pick.id)
+ for(const key of ['user','hand','speed','angle','rank','events','metrics'])assert.deepEqual(pick[key],full[key])
+ assert.ok(pick.why)
+ for(const file of ['thumbs/'+pick.id+'.webp','motion/'+pick.id+'.json'])assert.ok(fs.existsSync(path.join(dir,'obp',file)),file)
+}
+console.log('short list: '+picks.length+' pitches')

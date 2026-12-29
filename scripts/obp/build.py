@@ -11,6 +11,7 @@ z to third base). The facing of head, chest, pelvis, hands and feet is measured 
 the C3D markers, zeroed on each pitcher's standing trial. Nothing is smoothed.
 
 Then run scripts/toy/axes.py, which adds the elbow and knee lines (`axis`) that the body needs.
+Last, run motion.py, pick.py and thumbs.cjs (the short list the page shows).
 """
 import json, sys, warnings
 from pathlib import Path
