@@ -14,6 +14,15 @@ const basis=m=>Q().setFromRotationMatrix(new T.Matrix4().makeBasis(...[0,1,2].ma
 export const BALL=.0366
 export const GRIP=V(0,.128,.05) // ball centre from the wrist, in the hand's frame (estimated)
 
+// The axes of a demo file, one row per frame. Files that store changes from row to row are told apart by `coded`.
+export function readAxes({axis},coded=false){
+ if(!axis)return null
+ let sum
+ return axis.map(row=>{
+  sum=coded&&sum?sum.map((v,j)=>v.map((n,k)=>n+row[j][k])):row
+  return sum.map(v=>V(...v).normalize())
+ })
+}
 export async function loadAthlete(url=new URL('./athlete.json',import.meta.url)){
  const rig=await (await fetch(url)).json()
  return unpack(rig,await (await fetch(new URL('./athlete.bin',url))).arrayBuffer())
@@ -34,8 +43,33 @@ export function unpack(rig,buffer){
  return {rig,geometry:g}
 }
 
+// One skinned vertex, as the graphics card computes it.
+export function skin(g,matrices,i){
+ const a=g.attributes,out=V(),p=V().fromBufferAttribute(a.position,i)
+ for(let k=0;k<4;k++){const w=a.skinWeight.array[i*4+k]/255;if(w)out.addScaledVector(p.clone().applyMatrix4(matrices[a.skinIndex.array[i*4+k]]),w)}
+ return out
+}
+// Vertices in a thin slice through each joint, square to the limb.
+function joinRings(g,rig,rest){
+ if(g.userData.rings)return g.userData.rings
+ const family={elbow:/^(upper|elbow|fore)/,wrist:/^(fore|wrist|hand)/,knee:/^(thigh|knee|shank)/,ankle:/^(shank|ankle|foot)/}
+ const near={elbow:['shoulder','wrist'],wrist:['elbow','hand'],knee:['hip','ankle'],ankle:['knee']},rings={}
+ for(const name in family)rings[name]=rest.map((r,s)=>{
+  const at=r.p[name],[a,b]=near[name],line=at.clone().sub(r.p[a]).normalize(),ids=[]
+  if(b)line.add(r.p[b].clone().sub(at).normalize()).normalize()
+  for(let i=0;i<rig.vertices;i++){
+   if(Math.abs(V().fromBufferAttribute(g.attributes.position,i).sub(at).dot(line))>.012)continue
+   let w=0
+   for(let k=0;k<4;k++){const bone=rig.bones[g.attributes.skinIndex.array[i*4+k]];if(bone.endsWith(r.S)&&family[name].test(bone))w+=g.attributes.skinWeight.array[i*4+k]/255}
+   if(w>.9)ids.push(i)
+  }
+  return {ids,s}
+ })
+ return g.userData.rings=rings
+}
+
 // The matrices of one pitcher. solve(points, facing) fills `matrices` for one frame.
-export function createRig({rig},body,right){
+export function createRig({rig,geometry},body,right){
  const id=Object.fromEntries(rig.bones.map((n,i)=>[n,i])),matrices=rig.bones.map(()=>new T.Matrix4())
  const rest=['L','R'].map(S=>{
   const {j,R,fingers}=rig.side[S],p=Object.fromEntries(Object.entries(j).map(([k,v])=>[k,of(v)]))
@@ -48,9 +82,12 @@ export function createRig({rig},body,right){
  // Girth follows mass and height; at the joints it follows the measured widths.
  const tall=body.height/rig.height,bulk=Math.sqrt(body.mass/(rig.litres*1.02)/tall)
  const wide=(name,lo,hi)=>clamp(body[name]/rig.width[name],lo,hi)
- const elbow=wide('elbow',.66,1.1),wrist=wide('wrist',.9,1.25),knee=wide('knee',.85,1.18),ankle=wide('ankle',.9,1.28)
- const girth={upper:[bulk,bulk,(bulk+elbow)/2,elbow],fore:[elbow,(bulk+elbow)/2,(bulk+wrist)/2,wrist],
-  thigh:[bulk,bulk,(bulk+knee)/2,knee],shank:[knee,bulk,(bulk+ankle)/2,ankle*.95]}
+ let elbow=wide('elbow',.66,1.1),wrist=wide('wrist',.9,1.25),knee=wide('knee',.85,1.18),ankle=wide('ankle',.9,1.28),girth
+ function fill(){
+  girth={upper:[bulk,bulk,(bulk+elbow)/2,elbow],fore:[elbow,(bulk+elbow)/2,(bulk+wrist)/2,wrist],
+   thigh:[bulk,bulk,(bulk+knee)/2,knee],shank:[knee,bulk,(bulk+ankle)/2,ankle*.95]}
+ }
+ fill()
  const palm=lerp(tall,wrist,.4)
  const handedness=right?1:0
  const M=new T.Matrix4(),N=new T.Matrix4()
@@ -80,10 +117,19 @@ export function createRig({rig},body,right){
   return {upper,fore,thigh,shank,arm,leg,elbow:one(arm,upper,r.upper,fore,r.elbow),knee:one(leg,thigh,r.thigh,shank,r.knee),
    toe:angle(flat(r.knee.clone().applyQuaternion(leg),thigh),flat(V(1).applyQuaternion(foot),thigh),thigh)}
  }
+ // `axes` are the measured lines through each elbow and knee, one [elbowL, elbowR, kneeL, kneeR] per frame. They give
+ // the twist of upper arm and thigh directly. Without them it is read off the plane the limb folds in.
  // A nearly straight limb does not show its hinge, so there the twist is carried over from the frames around it.
  let twists=new Map()
- function study(frames){
+ function study(frames,axes){
   twists=new Map()
+  if(axes){
+   frames.forEach((f,i)=>twists.set(f.points,[0,1].map(s=>{
+    const now=limbs(f.points,f.facing,s),r=rest[s],twist=(base,own,axis,line)=>angle(flat(own.clone().applyQuaternion(base),axis),flat(line,axis),axis)
+    return {elbow:twist(now.arm,r.elbow,now.upper,axes[i][s].clone().negate()),knee:twist(now.leg,r.knee,now.thigh,axes[i][2+s])}
+   })))
+   return
+  }
   const all=frames.map(f=>[0,1].map(s=>limbs(f.points,f.facing,s)))
   frames.forEach((f,i)=>twists.set(f.points,[0,1].map(s=>Object.fromEntries(['elbow','knee'].map(k=>{
    const now=all[i][s][k],sure=smooth(now.bend,.14,.5)
@@ -190,13 +236,38 @@ export function createRig({rig},body,right){
    const shank=chain('shank',s,at(25),r.p.knee,at(25).distanceTo(at(27)),shankBase,now.shank,o.shank,yaw)
    put('knee'+S,at(25),half(thigh[3],shank[0]),r.p.knee,null,knee)
    const sole=(s?body.soleR:body.soleL)/r.p.ankle.y,longFoot=clamp(body.shoe+.07,.27,.33)/rig.foot
-   put('foot'+S,at(27),footTurn,r.p.ankle,r.foot,ankle,sole,longFoot)
+   put('foot'+S,at(27),footTurn,r.p.ankle,r.foot,Math.min(ankle,1.35),sole,longFoot)
    put('ankle'+S,at(27),half(shank[3],footTurn),r.p.ankle,null,ankle)
    report[S]={elbow:twist.elbow,knee:twist.knee,fore:turned,shank:yaw}
   }
   return matrices
  }
- return {solve,study,matrices,report,rest,id,girth,bulk,grip}
+ // The skin at a joint is shared by several bones, so its real width is measured on the mesh and the girth corrected
+ // until it matches the pitcher's.
+ const rings=joinRings(geometry,rig,rest)
+ function width(name){
+  let sum=0
+  for(const {ids,s} of rings[name]){
+   const r=rest[s],line=(name==='elbow'?r.elbow:name==='knee'?r.knee:V(1).applyQuaternion(name==='wrist'?r.hand:r.foot)).clone().transformDirection(matrices[id[name+r.S]])
+   let low=Infinity,high=-Infinity
+   for(const i of ids){const v=skin(geometry,matrices,i).dot(line);low=Math.min(low,v);high=Math.max(high,v)}
+   sum+=(high-low)/2
+  }
+  return sum
+ }
+ function tailor(frames){
+  const some=[0,.2,.4,.6,.8].map(t=>frames[Math.floor(t*frames.length)]),mean={}
+  for(let i=0;i<5;i++){
+   for(const name in rings)mean[name]=0
+   for(const f of some){solve(f.points,f.facing);for(const name in rings)mean[name]+=width(name)/some.length}
+   elbow=clamp(elbow*body.elbow/mean.elbow,.5,1.5)
+   wrist=clamp(wrist*body.wrist/mean.wrist,.7,1.5)
+   knee=clamp(knee*body.knee/mean.knee,.7,1.5)
+   ankle=clamp(ankle*body.ankle/mean.ankle,.7,1.7)
+   fill()
+  }
+ }
+ return {solve,study,tailor,matrices,report,rest,id,bulk,get girth(){return girth}}
 }
 
 export function athleteFigure(parent,asset,material){
@@ -214,7 +285,7 @@ export function athleteFigure(parent,asset,material){
  group.add(mesh)
  let rig
  return {group,mesh,get rig(){return rig},
-  load(body,right,frames=[]){rig=createRig(asset,body,right);rig.study(frames)},
+  load(body,right,frames=[],axes=null){rig=createRig(asset,body,right);rig.study(frames,axes);if(frames.length)rig.tailor(frames)},
   update(points,facing,released){
    rig.solve(points,facing,released).forEach((m,i)=>m.toArray(skeleton.boneMatrices,i*16))
    if(!skeleton.boneTexture)skeleton.computeBoneTexture()

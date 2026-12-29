@@ -8,7 +8,7 @@ import {rotation,subject} from '../views.js?v=20261229e'
 import {createLens} from '../lens.js?v=20261229e'
 import {skeleton} from '../skeleton.js?v=20261229e'
 import {GRIP as OLD} from '../measured.js?v=20261229e'
-import {loadAthlete,athleteFigure,GRIP} from './athlete.js'
+import {loadAthlete,athleteFigure,readAxes,GRIP} from './athlete.js'
 import {looks,studio} from './look.js'
 const canvas=document.querySelector('canvas')
 const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true})
@@ -31,7 +31,7 @@ window.shot=async({id,frame,who='new',look='duo',view='right',focal=0,w=390,h=36
   fig=measuredFigure(body);fig.load(data.body,right)
   renderer.shadowMap.enabled=false;renderer.toneMapping=T.NoToneMapping
  }else{
-  fig=athleteFigure(body,asset,looks[look](ghost));fig.load(data.body,right,frames);stage=studio(scene,body,renderer,look)
+  fig=athleteFigure(body,asset,looks[look](ghost));fig.load(data.body,right,frames,readAxes(data));stage=studio(scene,body,renderer,look)
  }
  fig.group.visible=true
  fig.update(f.points,f.facing,released)
