@@ -119,7 +119,7 @@ node pitchgrow/tests/mocap.mjs landmarks.csv poi_metrics.csv   # 下載方式見
 - 單鏡頭的深度是推估值。左投原檔在 3.05–3.08 秒軀幹前傾、手臂被身體擋住時，模型本身辨識錯誤，濾波後姿勢仍不正確。
 - 骨架以髖部為中心，不呈現跨步前進與跳躍高度。
 - 超過每秒 60 格的影片會抽樣，極短的峰值可能漏掉。
-- 根目錄 `sw.js` 採快取優先，所以 `index.html` 以 `replay.js?v=pose1` 載入。之後再改 `pose-filter.js` 等模組時，要更新 `sw.js` 的 `VERSION`，否則舊手機會沿用快取。
+- 根目錄 `sw.js` 採快取優先，合併上線時要更新它的 `VERSION`。`replay.js?v=pose1` 只能更新這一個檔案；開過舊版的手機可能仍拿到舊的 `rig.js`，使頁面無法啟動。本分支只改 `pitchgrow/`，沒有動 `sw.js`。
 
 ## 與其他開發線的合併狀態（2026-12-29）
 
