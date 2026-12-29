@@ -20,7 +20,7 @@ header b{font:italic 900 24px Arial}
 header label{margin-left:auto}
 .round{width:46px;height:46px;padding:0;justify-content:center;font-size:20px;flex:none}
 svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
-#pitch svg,#events svg,dialog svg{stroke-width:7}#pitch svg .arm,#events svg .arm,dialog svg .arm{stroke:#ff9a4d;stroke-width:9}
+#pitch svg,dialog svg{stroke-width:7}#pitch svg .arm,dialog svg .arm{stroke:#ff9a4d;stroke-width:9}
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 label{display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--lime);color:var(--ink);font-weight:bold;position:relative}
 label input{position:absolute;opacity:0;width:1px}label:focus-within{outline:2px solid white}
@@ -43,7 +43,7 @@ nav{display:flex;gap:6px;margin:8px 0}nav>*{flex:1;min-width:0;padding:8px 2px}
 #views svg{display:block;width:23px;height:23px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 #lens{padding:0!important;overflow:hidden}#lens span{display:block;height:23px;line-height:23px;color:#8e9db6}
 #views button[aria-pressed=true],#layers button[aria-pressed=true],#events button[aria-current=true],#lens .now{background:var(--lime);color:var(--ink);font-weight:bold}
-#events button{height:56px;padding:3px 0;color:#dbe6f7}#events svg{height:50px;width:100%}#events button[aria-current=true] .arm{stroke:#c2410c}
+#events button{height:50px;padding:0;font-size:clamp(13px,3.8vw,16px);font-weight:600}
 #transport{display:flex;align-items:center;gap:6px}
 #transport button{width:46px;height:48px;padding:0;font-size:24px;line-height:1;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-variant-emoji:text}
 #transport #play{width:62px;font-size:19px;background:var(--lime);color:var(--ink);border:0}
@@ -79,7 +79,7 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}dialog [aria-
 }
 @media(max-width:389px){#pitch small{display:none}}
 @media(max-width:759px) and (orientation:portrait){
- :root{--bar:176px}
+ :root{--bar:174px}
  body{padding:0 12px calc(var(--bar) + 12px + env(safe-area-inset-bottom))}
  header{margin:0;height:56px;gap:8px}header b{font-size:19px}#pitch{gap:9px;padding:0 10px}#pitch b{font-size:16px}#pitch b+b{display:none}
  #more{margin-top:12px}
@@ -100,7 +100,7 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}dialog [aria-
 <div id="controls">
 <div id="bar">
 <div id="viewbox"><nav id="views" aria-label="視角"></nav><nav id="lenses"></nav></div>
-<nav id="events" hidden><button aria-label="抬腿最高"></button><button aria-label="前腳落地"></button><button aria-label="最大外旋"></button><button aria-label="放球"></button><button aria-label="收尾"></button></nav>
+<nav id="events" hidden><button>抬腿最高</button><button>前腳落地</button><button>最大外旋</button><button>放球</button><button>收尾</button></nav>
 <div id="transport" hidden><button id="prev" aria-label="上一格">‹</button><button id="play" aria-label="播放">▶</button><button id="next" aria-label="下一格">›</button><div><output></output><input id="time" type="range" min="0" max="0" value="0" aria-label="動作時間"></div><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
 </div>
 <nav id="more"><button id="out" aria-label="縮小">−</button><button id="zoom" aria-label="放大">＋</button><button id="source" hidden>隱藏原片</button></nav>
@@ -118,5 +118,5 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}dialog [aria-
 動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small>
 <h3>匯入影片</h3><small>建議使用 3–5 秒單人全身影片，僅在裝置上分析。</small><p id="fit"></p><p><small>個人影片：補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
 </dialog>
-<script src="ai.js"></script><script type="module" src="replay.js?v=20261229f"></script>
+<script src="ai.js"></script><script type="module" src="replay.js?v=20261229g"></script>
 </html>

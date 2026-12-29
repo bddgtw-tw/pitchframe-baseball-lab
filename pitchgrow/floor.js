@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {createMound,groundLevel,heightAt} from './mound.js?v=20261229f'
+import {createMound,groundLevel,heightAt} from './mound.js?v=20261229g'
 
 function matTexture(showDirection){
  const canvas=document.createElement('canvas')

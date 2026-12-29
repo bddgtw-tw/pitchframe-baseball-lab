@@ -3,7 +3,7 @@
 const LIMBS=[[1,2],[7,8],[1,7],[2,8],[1,3],[3,5],[2,4],[4,6],[7,9],[9,11],[8,10],[10,12]] // positions in LOOK, see build.py
 const svg=(box,inner)=>'<svg viewBox="'+box+'" aria-hidden="true">'+inner+'</svg>'
 // A stick figure from flat [x, y] points, y up. The throwing arm stands out.
-export function outline(points,right){
+function outline(points,right){
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]),arm=right?[6,7]:[4,5]
  const w=Math.max(...xs)-Math.min(...xs),h=Math.max(...ys)-Math.min(...ys)+22,side=Math.max(w,h)+14
  const x=(Math.max(...xs)+Math.min(...xs)-side)/2,y=-(Math.max(...ys)+22+Math.min(...ys)+side)/2

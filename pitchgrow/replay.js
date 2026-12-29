@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229f'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229g'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,7 +6,7 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {createLens} from './lens.js?v=20261229f'
+import {createLens} from './lens.js?v=20261229g'
 const lens=createLens()
 const body=new T.Group()
 scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
@@ -14,18 +14,18 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229f'
-import {skeleton} from './skeleton.js?v=20261229f'
+import {mannequin,demo,standing} from './avatar.js?v=20261229g'
+import {skeleton} from './skeleton.js?v=20261229g'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229f'
-import {createBall} from './ball.js?v=20261229f'
-import {createMarks} from './marks.js?v=20261229f'
-import {createPicker,outline} from './picker.js?v=20261229f'
-import {lesson,stepAt} from './lesson.js?v=20261229f'
+import {measuredFigure,readFrames} from './measured.js?v=20261229g'
+import {createBall} from './ball.js?v=20261229g'
+import {createMarks} from './marks.js?v=20261229g'
+import {createPicker} from './picker.js?v=20261229g'
+import {lesson,stepAt} from './lesson.js?v=20261229g'
 const measured=measuredFigure(figure),ball=createBall(body)
 let teach
 const overlay=skeleton(body)
@@ -45,9 +45,9 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {groundLevel} from './mound.js?v=20261229f'
-import {createViews,subject} from './views.js?v=20261229f'
-import {createFloor} from './floor.js?v=20261229f'
+import {groundLevel} from './mound.js?v=20261229g'
+import {createViews,subject} from './views.js?v=20261229g'
+import {createFloor} from './floor.js?v=20261229g'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
@@ -359,7 +359,7 @@ async function loadPitch(selected){
  $('stage').setAttribute('aria-busy','true')
  $('status').textContent=''
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229f',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229g',{signal})
   const data=await response.json()
   if(signal.aborted)return
   setup()
@@ -376,11 +376,6 @@ async function loadPitch(selected){
   $('events').hidden=$('lesson').hidden=false
   $('pitch').innerHTML=picker.face(sample)+'<b>'+sample.speed+'<small> mph</small></b><b>'+sample.angle+'°</b>'
   $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投 '+sample.speed+' mph，臂角 '+sample.angle+'°')
-  // Each phase button shows this pitch's own pose at that moment, seen from third base.
-  $('events').querySelectorAll('button').forEach((b,i)=>{
-   const {points}=frames[i<4?sample.events[i]:frames.length-1],hip=points[23]
-   b.innerHTML=outline([0,11,12,13,14,15,16,23,24,25,26,27,28].map(j=>[Math.round((points[j].x-hip.x)*100),Math.round((points[j].y-hip.y)*100)]),sample.hand==='右')
-  })
   $('pitchname').textContent='投手 '+sample.user
   $('progress').value=0
   $('fit').textContent=''
@@ -402,7 +397,7 @@ async function loadPitch(selected){
 }
 async function initSamples(){
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229f')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229g')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
