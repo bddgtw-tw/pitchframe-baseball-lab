@@ -1,7 +1,7 @@
 // Seven standard views, as in 3D modelling tools, each flat or through a real lens. "Front" faces the pitcher from home plate, whichever hand
 // they throw with; for an imported clip it is the direction the phone filmed from.
 import * as T from './three.js'
-import {FOCAL} from './lens.js?v=20261229e'
+import {FOCAL} from './lens.js?v=20261229f'
 const Q=Math.PI/2
 export const views=[
  {id:'iso',name:'立體',turn:[Math.atan(Math.SQRT1_2),Q/2]},
@@ -21,16 +21,41 @@ export function rotation(id,kind){
  const [tilt,yaw]=views.find(v=>v.id===id).turn
  return [tilt,yaw===null?0:yaw+(kind==='pitch'?-Q:0)]
 }
-// Everything the camera must hold: every joint of every frame with room for the flesh around it, plus fixed corners.
-export function subject(frames,corners=[]){
- const spheres=corners.map(p=>[p,0]),box=new T.Box3().setFromPoints(corners)
- for(const {points} of frames)points?.forEach((p,i)=>{
-  if(!p)return
-  const r=i<11?.2:i<23?.15:.09
-  spheres.push([p,r])
-  box.expandByPoint(p.clone().addScalar(r)).expandByPoint(p.clone().addScalar(-r))
+// What the camera follows and must hold. It travels with the pitcher along the ground at one size and one height, so
+// the figure is large but the stride still shows against the mound. The path is averaged over time both ways (all
+// frames are known), so it has no lag and no shake.
+const GLIDE=.12 // seconds
+export function subject(frames,low){
+ const people=frames.map(({points,time=0})=>{
+  if(!points)return null
+  const spheres=[],box=new T.Box3()
+  points.forEach((p,i)=>{
+   if(!p)return
+   const r=i<11?.2:i<23?.15:.09
+   spheres.push([p,r])
+   box.expandByPoint(p.clone().addScalar(r)).expandByPoint(p.clone().addScalar(-r))
+  })
+  return {time,spheres,box,middle:box.getCenter(new T.Vector3())}
  })
- return {spheres,centre:box.getCenter(new T.Vector3())}
+ const seen=people.filter(Boolean),whole=seen.reduce((b,p)=>b.union(p.box),new T.Box3())
+ if(low!==undefined)whole.expandByPoint(new T.Vector3(whole.min.x,low,whole.min.z))
+ seen.forEach((p,i)=>p.span=((seen[i+1]??p).time-(seen[i-1]??p).time)||1)
+ const y=(whole.min.y+whole.max.y)/2
+ const track=frames.map(({time=0})=>{
+  const at=new T.Vector3()
+  let sum=0
+  for(const p of seen){
+   // Frames are not evenly spaced: weight each by the time it covers.
+   const w=Math.exp(-(((p.time-time)/GLIDE)**2)/2)*p.span
+   at.addScaledVector(p.middle,w)
+   sum+=w
+  }
+  at.divideScalar(sum)
+  at.y=y
+  return at
+ })
+ people.forEach((p,i)=>{if(p&&low!==undefined)p.spheres.push([new T.Vector3(track[i].x,low,track[i].z),0])})
+ return {spheres:people.flatMap((p,i)=>p?p.spheres.map(([v,r])=>[v.clone().sub(track[i]),r]):[]),track}
 }
 // A small house, drawn from each side.
 const icon={
@@ -55,12 +80,11 @@ export function createViews(nav,note,lenses,turn){
   return b
  }
  const buttons=views.map(({id,name})=>make(nav,'view-'+id,'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon[id]+'"/></svg><span>'+name+'</span>',()=>show(id)))
- const modes=[[0,'等角','沒有遠近變形'],[FOCAL,'透視',FOCAL+'mm 鏡頭，近的大、遠的小']].map(([mm,name,text])=>{
-  const b=make(lenses,mm?'lens':'flat',name,()=>{focal=mm;press();turn(null,focal)})
-  b.setAttribute('aria-label',name+'，'+text)
-  return [b,mm]
- })
- const press=()=>modes.forEach(([b,mm])=>b.setAttribute('aria-pressed',String(mm===focal)))
+ const lens=make(lenses,'lens','<span>等角</span><span>透視</span>',()=>{focal=focal?0:FOCAL;press();turn(null,focal)})
+ const press=()=>{
+  lens.setAttribute('aria-label',focal?'透視，'+FOCAL+'mm 鏡頭，近的大、遠的小。按一下換成等角':'等角，沒有遠近變形。按一下換成透視')
+  ;[...lens.children].forEach((e,i)=>e.classList.toggle('now',i===Number(!!focal)))
+ }
  press()
  function mark(id){
   current=id

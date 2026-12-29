@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {shape,oval,sculpt,align} from './avatar.js?v=20261229e'
+import {shape,oval,sculpt,align} from './avatar.js?v=20261229f'
 // Body for the motion-capture demos. Joints sit on Driveline's joint centres and every rigid part takes its
 // measured facing, so nothing about the pose is guessed. Joint widths come from the pitcher's own markers.
 // Muscle girth is not measured: it follows body mass and height.
@@ -156,6 +156,10 @@ export function measuredFigure(parent){
 }
 // One recorded frame: joint centres in metres and part facings.
 export function readFrames({ticks,keys,xyz,parts,turn},rate=360){
+ // Each row holds the change since the row before.
+ const run=rows=>{let sum;return rows.map(row=>sum=sum?sum.map((v,j)=>v.map((n,k)=>n+row[j][k])):row)}
+ xyz=run(xyz)
+ turn=run(turn)
  return ticks.map((tick,i)=>{
   const points=[],facing={}
   keys.forEach((key,j)=>points[key]=V(...xyz[i][j]).multiplyScalar(.001))

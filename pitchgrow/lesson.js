@@ -7,7 +7,8 @@ const steps=[
  {name:'最大外旋',look:'看身體已經往前轉，前臂還往後躺。這是手臂後仰最多的一刻。',
   facts:[['layback','肩外旋','°'],['elbow','手肘彎曲','°']]},
  {name:'放球',look:'看上半身往前傾，前腳撐住，球從手上離開。',
-  facts:[['trunk','軀幹前傾','°'],['knee','前膝落地後伸直','°'],['mph','球速','mph']]}
+  facts:[['trunk','軀幹前傾（髖到肩）','°'],['knee','前膝落地後伸直','°'],['mph','球速','mph']]},
+ {name:'收尾',look:'看手臂順著身體慢下來，後腳跟著跨出，身體放鬆。',facts:[]}
 ]
 export function lesson(box,norms){
  return (pitch,step)=>{
@@ -17,7 +18,7 @@ export function lesson(box,norms){
   add('strong',step+1+'　'+name)
   add('p',look)
   const list=add('dl','')
-  add('small','小字是 411 球中間一半的範圍，不是標準值。')
+  add('small',facts.length?'小字是這批球中間一半的範圍，不是標準值。':'這球的錄影在放球後 '+pitch.after.toFixed(2)+' 秒結束。'+(pitch.after<1?'收尾沒有錄完整。':''))
   for(const [key,label,unit] of facts){
    const row=add('div','',list)
    add('dt',label,row)

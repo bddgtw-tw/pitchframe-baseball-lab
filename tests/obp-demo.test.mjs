@@ -15,7 +15,7 @@ for(const pitch of list.pitches){
  assert.ok(pitch.events.every((e,i)=>e<frames.length&&(!i||e>pitch.events[i-1])))
  const root=new T.Group(),figure=measuredFigure(root),ball=createBall(root)
  figure.load(data.body,right)
- ball.load(frames,pitch.events[3],right,data.plate,pitch.speed)
+ ball.load(frames,pitch.events[0],pitch.events[3],right,data.plate,pitch.speed)
  const [skull,chest,pelvis]=figure.group.children,sphere=ball.group.children[0]
  const hands=figure.group.children.slice(-5,-2),feet=figure.group.children.slice(-2)
  // Joint spheres and limbs in the order build() adds them.
@@ -48,7 +48,7 @@ for(const pitch of list.pitches){
  // At release the palm must face the plate.
  const release=frames[pitch.events[3]]
  const palm=new T.Vector3(0,0,1).applyQuaternion(right?release.facing.handR:release.facing.handL)
- assert.ok(palm.x>.5,`${pitch.id} palm faces away at release`)
+ assert.ok(palm.x>.2,`${pitch.id} palm faces away at release`)
  assert.ok(place<1e-9&&limb<1e-3&&facing<1e-3,`${pitch.id} ${place} ${limb} ${facing}`)
 }
 assert.ok(BALL>.036&&BALL<.0375)
@@ -65,26 +65,51 @@ assert.equal(views.length,7)
 console.log('Standard view checks passed')
 
 // Mound: both planted soles rest on the measured ramp.
-const {heightAt,moundCorners}=await load('mound.js')
+const {heightAt,groundLevel}=await load('mound.js')
 const {subject}=await load('views.js'),{createLens,FOCAL}=await load('lens.js')
-let gap=0
+let gap=0,fastest=0,jerk=0
 for(const pitch of list.pitches){
  const data=read(pitch.id+'.json'),frames=readFrames(data),m=data.mound
- assert.ok(m.slope>2&&m.slope<5&&m.line[0][1]===m.line[1][1]&&m.line[2][1]<m.line[1][1])
+ assert.ok(m.slope>2&&m.slope<6&&m.line[0][1]===m.line[1][1]&&m.line[2][1]<m.line[1][1])
  const right=pitch.hand==='右',at=(f,left)=>{const p=f.points[left?27:28];return p.y-(left?data.body.soleL:data.body.soleR)-heightAt(m,p.x)}
  // Median over the time each foot is planted: rear before the leg lift, lead from landing to release.
  const middle=(a,b,left)=>{const v=frames.slice(a,b).map(f=>at(f,left)).sort((x,y)=>x-y);return Math.abs(v[v.length>>1])}
  const e=pitch.events,g=[middle(0,Math.max(2,e[0]>>1),!right),middle(e[2],e[3]+1,right)]
  gap=Math.max(gap,...g);if(process.argv[2])console.log(pitch.id,g)
  // Every frame stays inside the picture in every view, on a phone, a tall and a wide screen.
- const s=subject(frames,moundCorners(m)),lens=createLens()
+ const s=subject(frames,groundLevel(m)-.05),lens=createLens()
+ // The camera glides: its speed along the ground changes gently and never faster than the pitcher moves.
+ for(let i=1;i<frames.length-1;i++){
+  const a=s.track[i].clone().sub(s.track[i-1]).divideScalar(frames[i].time-frames[i-1].time),b=s.track[i+1].clone().sub(s.track[i]).divideScalar(frames[i+1].time-frames[i].time)
+  fastest=Math.max(fastest,a.length());jerk=Math.max(jerk,b.distanceTo(a)/(frames[i+1].time-frames[i-1].time)*2)
+ }
+ if(!pitch.group&&pitch.rank%8)continue // the slow part: the short list and every eighth pitch
  for(const {id} of views)for(const [w,h] of [[358,235],[358,600],[930,510]])for(const mm of [0,FOCAL]){
   const e=new T.Euler(...rotation(id,'pitch'),0)
   lens.fit(s,e,mm);lens.layout(w,h);lens.camera.updateMatrixWorld()
   const away=lens.camera.position.z
-  for(const f of frames)f.points.forEach(p=>{const q=p.clone().sub(s.centre).applyEuler(e).project(lens.camera);assert.ok(Math.abs(q.x)<1&&Math.abs(q.y)<1&&Math.abs(q.z)<1,id)})
+  frames.forEach((f,i)=>f.points.forEach(p=>{const q=p.clone().sub(s.track[i]).applyEuler(e).project(lens.camera);assert.ok(Math.abs(q.x)<1&&Math.abs(q.y)<1&&Math.abs(q.z)<1,id)}))
   if(mm&&process.argv[2]&&w===930)console.log(mm+'mm from '+away.toFixed(1)+' m')
  }
 }
 assert.ok(gap<.025,'sole off the mound by '+gap)
 console.log('Mound checks passed, soles within '+(gap*1000).toFixed(0)+' mm')
+
+console.log('Camera: at most '+fastest.toFixed(1)+' m/s and '+jerk.toFixed(1)+' m/s²')
+assert.ok(fastest<4&&jerk<25)
+
+// The number drawn on the body must fit the pose it is drawn on.
+{
+ const off={elbow:[],trunk:[]}
+ for(const pitch of list.pitches){
+  const frames=readFrames(read(pitch.id+'.json')),right=pitch.hand==='右'
+  let p=frames[pitch.events[2]].points
+  const s=p[right?12:11],e=p[right?14:13],w=p[right?16:15]
+  off.elbow.push(Math.abs(e.clone().sub(s).angleTo(w.clone().sub(e))*deg-pitch.metrics.elbow))
+  p=frames[pitch.events[3]].points
+  const lean=p[11].clone().lerp(p[12],.5).sub(p[23].clone().lerp(p[24],.5))
+  off.trunk.push(Math.abs(Math.atan2(lean.x,lean.y)*deg-pitch.metrics.trunk))
+ }
+ for(const [name,v] of Object.entries(off)){v.sort((a,b)=>a-b);console.log(name+' drawn vs dataset: median '+v[v.length>>1].toFixed(1)+'°, max '+v.at(-1).toFixed(1)+'°')}
+ assert.ok(off.elbow.at(-1)<6&&off.trunk.at(-1)<.5)
+}

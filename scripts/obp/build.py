@@ -19,6 +19,7 @@ RATE = 360
 EVENTS = ['pkh_time', 'fp_10_time', 'MER_time', 'BR_time']
 ALL_EVENTS = ['pkh_time', 'fp_10_time', 'fp_100_time', 'MER_time', 'BR_time', 'MIR_time']
 KEYS = [11, 13, 15, 19, 23, 25, 27, 31, 7, 12, 14, 16, 20, 24, 26, 28, 32, 8, 0]
+LOOK = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
 PARTS = ['head', 'chest', 'pelvis', 'handL', 'handR', 'footL', 'footR']
 CLUSTER = {'head': ['LFHD', 'RFHD', 'LBHD', 'RBHD'], 'chest': ['C7', 'T10', 'CLAV', 'STRN'],
            'pelvis': ['LASI', 'RASI', 'LPSI', 'RPSI'], 'footL': ['LHEE', 'LTOE', 'LANK', 'LMANK'],
@@ -73,6 +74,7 @@ def quality(sp):
                 bone=max(spread(norm(xyz(g, a) - xyz(g, b))) for a, b in bones),
                 rigid=max(float(np.nanstd(norm(k[a] - k[b])[w])) * 1000 for a, b in pairs),
                 joint=spread(norm((k[s + 'ELB'] + k[s + 'MELB']) / 2 - xyz(g, 'elbow_jc'))),
+                late=float(abs(touch / 1080 - e.fp_10_time)),
                 after=float(g.time.iloc[-1] - e.BR_time),
                 ok=abs(touch / 1080 - e.fp_10_time) <= .003 and e.pkh_time >= .3 and g.time.iloc[-1] - e.BR_time >= .15)
 
@@ -98,7 +100,7 @@ def choose():
                 pick = pd.concat([pick.head(2), band[band.hand == hand].head(1)])
         chosen += [(name, r) for r in pick.to_dict('records')]
     chosen += [('低臂位', r) for r in q[q.sp.isin(EXTRA)].to_dict('records')]
-    return chosen, len(q)
+    return chosen, q
 
 
 def frame(x, y):
@@ -203,15 +205,24 @@ def export(sp):
         j = joints[27 + i][a:b]; return np.median(j, 0) - [0, ankle[i], 0]
     rear, lead = sole(t, 0, max(8, tick(e.pkh_time) // 2)), sole(1 - t, tick(e.fp_100_time), br)
     mound, gap_mm = deck(m.user, m.filename_new, rear, lead)
+    foot = sole(1 - t, tick(e[EVENTS[2]]), br + 1)   # the front foot must also stand on the ramp while the ball is thrown
+    gap_mm = max(gap_mm, abs(foot[1] - np.interp(foot[0], *np.array(mound['line']).T)) * 1000)
     mound = dict(line=(np.array(mound['line']) + shift[:2]).round(3).tolist(), rubber=round(mound['rubber'] + shift[0], 3),
                  middle=round(MIDDLE + shift[2], 3), slope=mound['slope'],
                  plates=[np.round(np.array(b) + shift[[0, 0, 2, 2]], 3).tolist() for b in mound['plates']])
     # Aim point of the pitch: centre of the zone, .75 m over the level ground, straight out from the rubber.
     plate = [round(mound['rubber'] + 18.44, 3), round(mound['line'][2][1] + .75, 3), mound['middle']]
     quats = np.stack([quaternion(turn[q])[ticks] for q in PARTS], 1)
-    out = dict(keys=KEYS, ticks=ticks, xyz=data.tolist(), parts=PARTS, turn=np.rint(quats * 1000).astype(int).tolist(),
+    # q and -q are the same turn: keep to one side from frame to frame, so the changes stay small.
+    quats *= np.cumprod(np.concatenate([np.ones((1, len(PARTS))), np.where((quats[1:] * quats[:-1]).sum(-1) < 0, -1, 1)]), 0)[:, :, None]
+    if not (np.isfinite(quats).all() and np.isfinite(everything[ticks]).all() and gap_mm <= 25):   # also catches a missing gap
+        raise ValueError('markers missing, or feet do not fit the mound')
+    palm = turn['handR' if p.p_throws == 'R' else 'handL'][tick(e.BR_time)][0, 2]
+    if palm < .2:   # two recordings show the palm facing second base at release: hand markers swapped
+        raise ValueError(f'palm {palm:.2f} at release')
+    out = dict(keys=KEYS, ticks=ticks, xyz=steps(data), parts=PARTS, turn=steps(np.rint(quats * 1000).astype(int)),
                body=body, mound=mound, plate=plate)
-    (OUT / f'{sp}.json').write_text(json.dumps(out, separators=(',', ':')))
+    (OUT / f'{sp}.json').write_text(json.dumps(out, separators=(',', ':'), allow_nan=False))
 
     truth = everything[ticks] + shift
     err = norm(data / 1000 - truth) * 1000
@@ -219,18 +230,40 @@ def export(sp):
     report = dict(sp=sp, frames=len(ticks), slope=mound['slope'], foot_gap_mm=gap_mm, joint_mean=err.mean(), joint_max=err.max(), turn_max=qe.max(),
                   event_ms=max(abs(ticks[ticks.index(tick(e[c]))] / RATE - e[c]) for c in EVENTS) * 1000,
                   **{'fit_' + a: float(np.median(b[max(tick(e.pkh_time) - 20, 0):br + 20])) for a, b in fit.items()})
-    return [ticks.index(tick(e[c])) for c in EVENTS], report
+    # Outline at release seen from home plate, in cm around the hips: the picture of the pitch in the filter.
+    pose = everything[tick(e.BR_time)] * 100; hips = (pose[KEYS.index(23)] + pose[KEYS.index(24)]) / 2
+    look = [int(round(v)) for i in LOOK for v in (-(pose[KEYS.index(i)] - hips)[2], (pose[KEYS.index(i)] - hips)[1])]
+    # Forward lean from hips to shoulders, as drawn on the body. Driveline's own trunk angle is that of a chest frame
+    # and can differ from what the picture shows by 20 degrees.
+    lean = (pose[KEYS.index(11)] + pose[KEYS.index(12)]) / 2 - hips
+    return [ticks.index(tick(e[c])) for c in EVENTS], look, round(float(np.degrees(np.arctan2(lean[0], lean[1]))), 1), report
+
+
+def steps(a):
+    """First frame, then the change from frame to frame: half the size of the plain numbers."""
+    return np.concatenate([a[:1], np.diff(a, axis=0)]).tolist()
 
 
 OUT.mkdir(exist_ok=True)
 chosen, ranked = choose()
-index, reports = [], []
-for band, r in chosen:
-    sp = r['sp']; events, report = export(sp); reports.append(report)
+shelf = {r['sp']: band for band, r in chosen}      # the short list; every other ranked pitch is in the filter only
+index, reports, failed = [], [], []
+for r in ranked.to_dict('records'):
+    sp = r['sp']
+    try:
+        events, look, lean, report = export(sp)
+    except Exception as why:
+        failed.append((sp, repr(why))); continue
+    reports.append(report)
     m, p = meta.loc[sp], poi.loc[sp]
-    index.append(dict(id=sp, group=band, user=int(m.user), age=round(m.age_yrs), hand='右' if p.p_throws == 'R' else '左',
-                      speed=float(p.pitch_speed_mph), angle=round(float(p.arm_slot), 1), rank=int(r['rank']), after=round(r['after'], 2), events=events,
-                      metrics={a: round(float(p[c]) * (100 if a == 'stride' else 1), 2 if a == 'cog' else 1) for a, c in METRICS.items()}))
+    index.append(dict(id=sp, group=shelf.get(sp), user=int(m.user), age=round(float(m.age_yrs), 1), hand='右' if p.p_throws == 'R' else '左',
+                      level=m.playing_level, cm=round(m.session_height_m * 100), kg=round(m.session_mass_kg),
+                      speed=float(p.pitch_speed_mph), angle=round(float(p.arm_slot), 1), rank=int(r['rank']), after=round(r['after'], 2),
+                      late=round(r['late'] * 1000), events=events, look=look,
+                      metrics={a: round(float(p[c]) * (100 if a == 'stride' else 1), 2 if a == 'cog' else 1) for a, c in METRICS.items()} | dict(trunk=lean)))
+order = list(shelf); index.sort(key=lambda q: (order.index(q['id']) if q['id'] in shelf else len(order), q['rank']))
 norms = {a: [round(float(v) * (100 if a == 'stride' else 1), 2 if a == 'cog' else 1) for v in poi[c].quantile([.25, .75])] for a, c in METRICS.items()}
-(OUT / 'index.json').write_text(json.dumps(dict(ranked=ranked, total=len(poi), norms=norms, pitches=index), ensure_ascii=False, separators=(',', ':')))
-print(pd.DataFrame(reports).round(3).to_string(index=False))
+norms['trunk'] = np.quantile([q['metrics']['trunk'] for q in index], [.25, .75]).round(1).tolist()
+(OUT / 'index.json').write_text(json.dumps(dict(ranked=len(ranked), total=len(poi), norms=norms, pitches=index), ensure_ascii=False, separators=(',', ':')))
+report = pd.DataFrame(reports); report.to_csv(OUT.parent / 'obp-report.csv', index=False) if len(sys.argv) > 3 else None
+print(report.describe().loc[['50%', 'max']].round(3).T.to_string()); print('failed', failed)
