@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {shape,oval,sculpt,align} from './avatar.js?v=20261229'
+import {shape,oval,sculpt,align} from './avatar.js?v=20261229b'
 // Body for the motion-capture demos. Joints sit on Driveline's joint centres and every rigid part takes its
 // measured facing, so nothing about the pose is guessed. Joint widths come from the pitcher's own markers.
 // Muscle girth is not measured: it follows body mass and height.
@@ -45,14 +45,14 @@ function hand(right,grip){
 function foot(length,sole){
  const g=new T.Group(),l=length/2
  oval(g,white,0,-sole*.45,-.012,.037,sole*.55,.05)
- const upper=oval(g,white,0,-sole+.036,l-.075,.045,.036,l*.97)
+ const upper=oval(g,white,0,-sole+.04,l-.075,.045,.034,l*.97)
  upper.rotation.x=.05
  const instep=oval(g,white,0,-sole*.5,.05,.036,.034,.085)
  instep.rotation.x=.42
  const plate=shape(g,new T.CapsuleGeometry(.041,length-.082,6,20),dark)
  plate.rotation.x=Math.PI/2
  plate.scale.z=.22
- plate.position.set(0,-sole+.009,l-.075)
+ plate.position.set(0,-sole+.0075,l-.075)
  return g
 }
 function head(body){

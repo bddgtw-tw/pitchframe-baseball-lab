@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229b'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -14,16 +14,16 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229'
-import {skeleton} from './skeleton.js?v=20261229'
+import {mannequin,demo,standing} from './avatar.js?v=20261229b'
+import {skeleton} from './skeleton.js?v=20261229b'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229'
-import {createBall} from './ball.js?v=20261229'
-import {lesson,stepAt} from './lesson.js?v=20261229'
+import {measuredFigure,readFrames} from './measured.js?v=20261229b'
+import {createBall} from './ball.js?v=20261229b'
+import {lesson,stepAt} from './lesson.js?v=20261229b'
 const measured=measuredFigure(figure),ball=createBall(body)
 let teach
 const overlay=skeleton(body)
@@ -42,7 +42,7 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {createFloor} from './floor.js?v=20261229'
+import {createFloor,slopeDegrees} from './floor.js?v=20261229b'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
@@ -67,8 +67,10 @@ function zoom(factor){
 }
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
+// Demo cameras: the two side views are dead level and square to the throw. The catcher looks down slightly.
+const LEVEL={front:0,side:.12,rear:0}
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['rear',Math.PI]]){
- $(id).onclick=()=>{body.rotation.set(.27,sample&&id==="side"?-angle:angle,0);draw()}
+ $(id).onclick=()=>{body.rotation.set(sample?LEVEL[id]:.27,sample&&id==="side"?-angle:angle,0);draw()}
 }
 let lastPointer
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);lastPointer=e}
@@ -233,7 +235,7 @@ $('file').onchange=async e=>{
  $('side').textContent='側面'
  $('rear').textContent='背面'
  picker.value=''
- $('events').hidden=$('lesson').hidden=true
+ $('events').hidden=$('lesson').hidden=$('slope').hidden=true
  profile=proportions
  $('fit').textContent=''
  frames=[]
@@ -320,7 +322,7 @@ async function loadPitch(){
  if(!selected)return
  $('status').textContent='載入 Driveline 動捕資料…'
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229b',{signal})
   const data=await response.json()
   if(signal.aborted)return
   setup()
@@ -340,8 +342,10 @@ async function loadPitch(){
   $('progress').value=0
   $('fit').textContent=''
   $('status').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 量測排名 '+sample.rank+' / '+ranked+' · '+sample.id
+  $('slope').hidden=false
+  $('slope').textContent='投手丘坡度約 '+slopeDegrees(data.ground).toFixed(1)+'°，藍色地面為水平'
   timeline.max=frames.length-1
-  body.rotation.set(.27,0,0)
+  body.rotation.set(LEVEL.front,0,0)
   camera.zoom=1
   resize()
   display(0)
@@ -352,7 +356,7 @@ async function loadPitch(){
 }
 async function initSamples(){
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229b')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
