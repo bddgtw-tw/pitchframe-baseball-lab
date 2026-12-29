@@ -1,4 +1,4 @@
-import {retarget} from './rig.js'
+import {retarget,between,fillShortGaps} from './rig.js'
 import * as T from './three.js'
 const $=id=>document.getElementById(id)
 window.asset=name=>new URL(name,location.href).href
@@ -86,7 +86,8 @@ function display(i){
  if(!frame)return
  timeline.value=index
  pose(frame.points)
- if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
+ if(frame.filled)$('hint').textContent='補格推估 · 請對照原片'
+ else if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
  showTime()
  if(video.readyState>=1&&!video.hidden)video.currentTime=frame.time
 }
@@ -107,7 +108,7 @@ $('source').onclick=()=>{
 }
 $('play').onclick=()=>{
  interacted=true
- if(playing)return pause()
+ if(playing)return step(index)
  if(frames.length<2)return
  if(index===frames.length-1)display(0)
  playing=true
@@ -121,6 +122,11 @@ $('play').onclick=()=>{
   while(frames[i+1]?.time<=time)i++
   if(i!==index)display(i)
   if(i===frames.length-1)return pause()
+  const a=frames[i],b=frames[i+1]
+  if(a.points&&b.points&&b.time-a.time<=.13&&time>a.time){
+   pose(between(a.points,b.points,(time-a.time)/(b.time-a.time)))
+   $('hint').textContent=a.uncertain||b.uncertain?'補間 · 部分關節可信度低':'補間推估'
+  }
   clock=requestAnimationFrame(tick)
  }
  clock=requestAnimationFrame(tick)
@@ -186,7 +192,7 @@ $('file').onchange=async e=>{
     edges.filter(([a,b])=>landmarks[a].visibility>=.55&&landmarks[b].visibility>=.55).length>=5
    const uncertain=valid&&[11,12,13,14,15,16,23,24,25,26,27,28].some(j=>landmarks[j].visibility<.55)
    const points=valid?retarget(raw,frames.at(-1)?.points):null
-   frames.push({time,points,uncertain})
+   frames.push({time,points,uncertain,multiple:result.length>1})
    timeline.max=i
    if(valid&&++found===1){
     $('panel').hidden=false
@@ -202,7 +208,9 @@ $('file').onchange=async e=>{
    $('status').textContent='建模中 '+(i+1)+' / '+count+(found?' · 可先旋轉或播放':'')
    if(found)showTime()
   }
-  $('status').textContent=found?'已完成 · '+found+' / '+count+' 格可辨識，拖曳人體切換視角。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
+  const filled=fillShortGaps(frames)
+  if(found&&!playing)display(index)
+  $('status').textContent=found?'已完成 · 辨識 '+found+' 格，補 '+filled+' 格，缺 '+(count-found-filled)+' 格。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
   if(found&&!interacted)$('play').click()
  }catch(error){
   if(!signal.aborted)$('status').textContent=error.message+' 可改用雙片比較。'

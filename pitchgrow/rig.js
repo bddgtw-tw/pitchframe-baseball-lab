@@ -25,3 +25,33 @@ export function retarget(raw,previous){
  }
  return p
 }
+
+// Constrain the interpolated directions to the same limb lengths as a sampled pose.
+export function between(a,b,fraction){
+ const blended=a.map((point,i)=>point.clone().lerp(b[i],fraction))
+ return retarget(blended)
+}
+
+export function fillShortGaps(frames){
+ let count=0
+ let start=null
+ for(const [index,frame] of frames.entries()){
+  if(frame.multiple){start=null;continue}
+  if(!frame.points)continue
+  if(start!==null){
+   const first=frames[start]
+   const span=frame.time-first.time
+   if(span<=.13&&span>0){
+    for(let i=start+1;i<index;i++){
+     const gap=frames[i]
+     gap.points=between(first.points,frame.points,(gap.time-first.time)/span)
+     gap.filled=true
+     gap.uncertain=first.uncertain||frame.uncertain
+     count++
+    }
+   }
+  }
+  start=index
+ }
+ return count
+}
