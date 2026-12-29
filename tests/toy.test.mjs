@@ -54,6 +54,12 @@ for(const [name,t] of [['gripL',-1],['tipL',0]]){
  }
  assert.ok(touch.index>5&&touch.middle>5&&(t===0||touch.thumb>5),name+JSON.stringify(touch))
 }
+// Ring and little finger stay curled in at the side of the ball until it is gone, and no finger goes through it on the way.
+for(const name of ['gripL','tipL','snapL']){let y=0;const v=parts[name].v;for(let i=0;i<v.length;i+=3)if(v[i]>.022)y=Math.max(y,v[i+1]);assert.ok(y<.155,name+' has a finger sticking out at '+y)}
+for(let t=-.013;t<=0;t+=.0005){
+ const [from,to,k]=fingers(t),a=parts[from+'L'].v,b=parts[to+'L'].v,c=ballAt(t,false)
+ for(let i=0;i<a.length;i+=3)assert.ok(Math.hypot(...[0,1,2].map(j=>a[i+j]+(b[i+j]-a[i+j])*k-c.getComponent(j)))-BALL>-.001,'a finger is in the ball at '+t)
+}
 for(const right of [true,false]){
  let last,ball
  for(let t=-.03;t<.15;t+=.001){

@@ -1,7 +1,7 @@
 // How the body travels: the centre of mass and any one joint as a path in 3D, and two small charts under the picture.
 // Centre of mass and speeds come from Driveline (see scripts/obp/motion.py); joints are the measured ones.
 import * as T from './three.js'
-import {heightAt} from './mound.js?v=20261229r'
+import {heightAt} from './mound.js?v=20261229s'
 export const AHEAD='#c9a2ff',RISE='#4fe0d0'
 const JOINT='#ff8fcf'
 const names={0:'頭',11:'左肩',12:'右肩',13:'左肘',14:'右肘',15:'左腕',16:'右腕',23:'左髖',24:'右髖',25:'左膝',26:'右膝',27:'左踝',28:'右踝',31:'左腳尖',32:'右腳尖'}
@@ -53,6 +53,8 @@ export function createMotion(parent,stage){
  }
  return {
   mass,joint,
+  // Looked at from close by, the body, the hand and the ball hide the paths that lie behind them.
+  close(yes){for(const m of [faint,done,drop,trace])m.mesh.material.depthTest=yes},
   load(next,motion,pitch,ramp){
    frames=next
    data=motion
