@@ -1,6 +1,6 @@
 // The short list of recorded pitches, see scripts/obp/pick.py: right- and left-handers on two pages, best posture score first.
 export const slot=p=>p.angle<35?'低臂位':p.angle<50?'中臂位':'高臂位'
-const V='20261229j',SHORT=.2 // seconds recorded after release
+const V='20261229k',SHORT=.2 // seconds recorded after release
 export const picture=p=>'<img src="./obp/thumbs/'+p.id+'.webp?v='+V+'" alt="" width="360" height="360">'
 export function createPicker(dialog,pitches,choose){
  const el=(tag,cls,html='')=>{const e=document.createElement(tag);e.className=cls;e.innerHTML=html;return e}

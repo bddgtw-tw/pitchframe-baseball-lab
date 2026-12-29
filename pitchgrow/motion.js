@@ -1,7 +1,7 @@
 // How the body travels: the centre of mass and any one joint as a path in 3D, and two small charts under the picture.
 // Centre of mass and speeds come from Driveline (see scripts/obp/motion.py); joints are the measured ones.
 import * as T from './three.js'
-import {heightAt} from './mound.js?v=20261229j'
+import {heightAt} from './mound.js?v=20261229k'
 export const AHEAD='#c9a2ff',RISE='#4fe0d0'
 const JOINT='#ff8fcf'
 const names={0:'頭',11:'左肩',12:'右肩',13:'左肘',14:'右肘',15:'左腕',16:'右腕',23:'左髖',24:'右髖',25:'左膝',26:'右膝',27:'左踝',28:'右踝',31:'左腳尖',32:'右腳尖'}
@@ -77,13 +77,15 @@ export function createMotion(parent,stage){
    chip.hidden=!mass.visible
   },
   // still: standing on a key moment, the only place where numbers are shown
-  update(index,still){
+  update(index,still,part=0){
    if(!frames)return
    const past=Math.max(0,index-from)
    trace.mesh.count=past
    bead.position.copy(frames[index].points[chosen])
+   const next=part?index+1:index
+   bead.position.lerp(frames[next].points[chosen],part)
    if(!data)return
-   const now=new T.Vector3(...data.mass[index]).multiplyScalar(.001),start=data.mass[from]
+   const now=new T.Vector3(...data.mass[index]).lerp(new T.Vector3(...data.mass[next]),part).multiplyScalar(.001),start=data.mass[from]
    done.mesh.count=ground.mesh.count=past
    curtain.geometry.setDrawRange(0,past*6)
    spot.position.copy(now)
@@ -184,10 +186,10 @@ export function createCharts(box,jump){
   place(last)
  }
  let last=0
- function place(index){
+ function place(index,part=0){
   last=index
   for(const {svg,X,w,write} of play){
-   const x=X(frames[index].time)
+   const at=frames[index].time,x=X(at+part*((frames[index+1]?.time??at)-at))
    svg.querySelector('.now').setAttribute('d',x<0||x>w?'':'M'+x.toFixed(1)+' '+(TOP-4)+'V'+(LOW+4))
    const text=svg.querySelector('.values')
    if(text)text.innerHTML=write(index)
@@ -199,6 +201,6 @@ export function createCharts(box,jump){
   load(f,d,pitch){frames=f;data=d;events=pitch.events;last=events[0];render()},
   clear(){data=null;render()},
   show(next){on=next;render()},
-  place(i){if(data)place(i)}
+  place(i,part){if(data)place(i,part)}
  }
 }

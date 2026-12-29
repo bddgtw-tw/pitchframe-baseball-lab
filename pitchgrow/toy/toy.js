@@ -15,7 +15,7 @@ export function readAxes({axis}){
   return sum.map(v=>V(...v).normalize())
  })
 }
-export async function loadToy(url=new URL('./toy.bin?v=20261229j',import.meta.url)){
+export async function loadToy(url=new URL('./toy.bin?v=20261229k',import.meta.url)){
  const answer=await fetch(url)
  if(!answer.ok)throw Error('figure '+answer.status)
  return unpack(await answer.arrayBuffer())
@@ -57,7 +57,7 @@ export function toyFigure(parent,parts,material){
   for(let i=0;i<p.count;i++){const y=p.getY(i);p.setY(i,y+add*clamp((y-a)/(b-a),0,1)*-1)}
   return g
  }
- let paint,shown
+ let paint,shown,lines
  function load(body,right,frames,axes){
   for(const m of [...group.children]){if(m.userData.own)m.geometry.dispose();group.remove(m)}
   const mesh=(g,own=false)=>{const m=new T.Mesh(g,material);m.castShadow=m.receiveShadow=true;m.userData.own=own;group.add(m);return m}
@@ -85,7 +85,7 @@ export function toyFigure(parent,parts,material){
    o.peg=mesh(pegShape);o.ball=mesh(ballShape);return {o,s,m,dir,leg,arm0:own(dir),leg0:own(leg)}
   })
   shown={chest,belly,core,pelvis,head,neck,sides:sides.map(x=>x.o)}
-  const lines=new Map(frames.map((f,i)=>[f.points,axes?.[i]])),UP=V(0,1,0)
+  lines=new Map(frames.map((f,i)=>[f.points,axes?.[i]]));const UP=V(0,1,0)
   const set=(m,p,q)=>{m.position.copy(p);m.quaternion.copy(q)}
   const stand=(top,end,line)=>{const y=top.clone().sub(end).normalize(),x=line.clone().addScaledVector(y,-line.dot(y)).normalize();return basis(x,y,x.clone().cross(y))}
   const mid=(a,b,t=.5)=>a.clone().slerp(b,t)
@@ -121,5 +121,7 @@ export function toyFigure(parent,parts,material){
    }
   }
  }
- return {group,load,get parts(){return shown},guides(on){material.userData.guides.value=Number(on)},update:(p,q,r)=>paint(p,q,r)}
+ // Give in-between points the elbow and knee lines between those of two recorded frames.
+ const blend=(points,a,b,t)=>{const x=lines?.get(a),y=lines?.get(b);lines?.set(points,x&&y?x.map((v,i)=>v.clone().lerp(y[i],t).normalize()):x)}
+ return {group,load,blend,get parts(){return shown},guides(on){material.userData.guides.value=Number(on)},update:(p,q,r)=>paint(p,q,r)}
 }
