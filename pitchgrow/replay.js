@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229c'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229d'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,24 +6,24 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-const camera=new T.OrthographicCamera(-1,1,1,-1,.01,20)
-camera.position.z=5
+import {createLens,FOCAL} from './lens.js?v=20261229d'
+const lens=createLens()
 const body=new T.Group()
 scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229c'
-import {skeleton} from './skeleton.js?v=20261229c'
+import {mannequin,demo,standing} from './avatar.js?v=20261229d'
+import {skeleton} from './skeleton.js?v=20261229d'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229c'
-import {createBall} from './ball.js?v=20261229c'
-import {lesson,stepAt} from './lesson.js?v=20261229c'
+import {measuredFigure,readFrames} from './measured.js?v=20261229d'
+import {createBall} from './ball.js?v=20261229d'
+import {lesson,stepAt} from './lesson.js?v=20261229d'
 const measured=measuredFigure(figure),ball=createBall(body)
 let teach
 const overlay=skeleton(body)
@@ -42,9 +42,9 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {moundCorners} from './mound.js?v=20261229c'
-import {createViews,subject,reach} from './views.js?v=20261229c'
-import {createFloor} from './floor.js?v=20261229c'
+import {moundCorners} from './mound.js?v=20261229d'
+import {createViews,subject} from './views.js?v=20261229d'
+import {createFloor} from './floor.js?v=20261229d'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
@@ -52,35 +52,26 @@ function draw(){
  updateFloor.group.visible=body.rotation.x>-.01 // the ground must not hide a view from below
  if(!renderer||!canvas.clientWidth)return
  body.position.copy(shown.centre).applyEuler(body.rotation).negate() // turn about the middle of the motion
- renderer.render(scene,camera)
+ renderer.render(scene,lens.camera)
 }
 // The view is fitted to the whole motion, not to the current frame, so nothing leaves the picture while it plays.
-const PAD={x:10,top:10,bottom:26} // the caption sits at the bottom
-let shown=subject([{points:retarget(demo())}]),need=[1.02,1.02]
+let shown=subject([{points:retarget(demo())}])
 function resize(){
  if(!renderer||!canvas.clientWidth)return
- const w=canvas.clientWidth,h=canvas.clientHeight
- const unit=Math.max(need[0]*2/(w-2*PAD.x),need[1]*2/(h-PAD.top-PAD.bottom)) // metres per pixel
- camera.right=w*unit/2
- camera.left=-camera.right
- camera.top=h*unit/2+(PAD.top-PAD.bottom)*unit/2
- camera.bottom=camera.top-h*unit
- camera.updateProjectionMatrix()
- renderer.setSize(w,h,false)
+ lens.layout(canvas.clientWidth,canvas.clientHeight)
+ renderer.setSize(canvas.clientWidth,canvas.clientHeight,false)
  draw()
 }
 new ResizeObserver(resize).observe(canvas)
 function zoom(factor){
- camera.zoom=T.MathUtils.clamp(camera.zoom*factor,.5,4)
+ lens.zoom(factor)
  resize()
 }
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
-const angles=createViews($('views'),$('viewnote'),(x,y)=>{
- body.rotation.set(x,y,0)
- need=reach(shown,x,y)
- need[1]=Math.max(need[1],.8) // a person seen from above should not fill the picture
- camera.zoom=1
+const angles=createViews($('views'),$('viewnote'),(angle,focal)=>{
+ if(angle)body.rotation.set(...angle,0)
+ lens.fit(shown,body.rotation,angle?focal:lens.focal&&FOCAL)
  resize()
 })
 let lastPointer
@@ -332,7 +323,7 @@ async function loadPitch(){
  if(!selected)return
  $('status').textContent='載入 Driveline 動捕資料…'
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229c',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229d',{signal})
   const data=await response.json()
   if(signal.aborted)return
   setup()
@@ -363,7 +354,7 @@ async function loadPitch(){
 }
 async function initSamples(){
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229c')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229d')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)

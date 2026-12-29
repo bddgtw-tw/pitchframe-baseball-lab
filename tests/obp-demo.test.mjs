@@ -61,12 +61,12 @@ for(const [id,...side] of [['front',1,0,0],['back',-1,0,0],['right',0,0,1],['lef
 for(const id of ['front','back','right','left'])assert.ok(seen(id,'pitch',0,1,0).y>1-1e-9,id+' is not level')
 assert.ok(['x','y','z'].every((axis,i)=>Math.abs(seen('iso','pitch',...[0,1,2].map(k=>+(k===i))).z-1/Math.sqrt(3))<1e-9))
 assert.ok(seen('front','clip',0,0,1).z>1-1e-9&&seen('right','clip',-1,0,0).z>1-1e-9)
-assert.equal(views.length,7)
+assert.equal(views.length,8)
 console.log('Standard view checks passed')
 
 // Mound: both planted soles rest on the measured ramp.
 const {heightAt,moundCorners}=await load('mound.js')
-const {subject,reach}=await load('views.js')
+const {subject}=await load('views.js'),{createLens}=await load('lens.js')
 let gap=0
 for(const pitch of list.pitches){
  const data=read(pitch.id+'.json'),frames=readFrames(data),m=data.mound
@@ -76,11 +76,14 @@ for(const pitch of list.pitches){
  const middle=(a,b,left)=>{const v=frames.slice(a,b).map(f=>at(f,left)).sort((x,y)=>x-y);return Math.abs(v[v.length>>1])}
  const e=pitch.events,g=[middle(0,Math.max(2,e[0]>>1),!right),middle(e[2],e[3]+1,right)]
  gap=Math.max(gap,...g);if(process.argv[2])console.log(pitch.id,g)
- // Every frame stays inside the fitted picture in all seven views.
- const s=subject(frames,moundCorners(m))
- for(const {id} of views){
-  const e=new T.Euler(...rotation(id,'pitch'),0),[w,h]=reach(s,e.x,e.y)
-  for(const f of frames)f.points.forEach(p=>{const q=p.clone().sub(s.centre).applyEuler(e);assert.ok(Math.abs(q.x)<w&&Math.abs(q.y)<h)})
+ // Every frame stays inside the picture in every view, on a phone, a tall and a wide screen.
+ const s=subject(frames,moundCorners(m)),lens=createLens()
+ for(const {id,focal} of views)for(const [w,h] of [[358,235],[358,600],[930,510]])for(const mm of focal?[35,focal,85]:[0]){
+  const e=new T.Euler(...rotation(id,'pitch'),0)
+  lens.fit(s,e,mm);lens.layout(w,h);lens.camera.updateMatrixWorld()
+  const away=lens.camera.position.z
+  for(const f of frames)f.points.forEach(p=>{const q=p.clone().sub(s.centre).applyEuler(e).project(lens.camera);assert.ok(Math.abs(q.x)<1&&Math.abs(q.y)<1&&Math.abs(q.z)<1,id)})
+  if(mm&&process.argv[2]&&w===930)console.log(mm+'mm from '+away.toFixed(1)+' m')
  }
 }
 assert.ok(gap<.025,'sole off the mound by '+gap)
