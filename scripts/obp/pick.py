@@ -77,6 +77,8 @@ for hand in '右左':
     for sp, p in best.head(10).iterrows():
         picks.append(keep(sp) | dict(pr=int(p.pr), both=int(p.both), score=round(p.score), why=why(sp)))
         print(hand, sp, p.user, p.speed, p.angle, f'PR {int(p.pr)} (both hands {int(p.both)}) after {p.after:.2f}', picks[-1]['why'])
+# The page opens on the first pitch. Ben chose 1346_1 (PR 99): the top scorer leans 44° to the side at release, more than 96% of the pitches.
+picks.sort(key=lambda p: p['id'] != '1346_1')
 picks.append(keep(FINISH) | {'why': '收尾完整', 'finish': True})
 if '--repeat' not in sys.argv:
     norms = index['norms'] | {'tilt': [round(float(v), 1) for v in poi_all.torso_anterior_tilt_br.quantile([.25, .75])]}
