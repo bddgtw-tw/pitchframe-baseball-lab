@@ -1,19 +1,19 @@
 // The camera: flat (orthographic) or a real lens, for any direction.
 import * as T from './three.js'
 // Full-frame equivalent, 36 x 24 mm held landscape. Perspective depends only on how far the camera stands, so the
-// distance is the one at which this lens on a full-frame camera just holds the whole motion. The screen then crops
+// distance is the one at which this lens on a full-frame camera just holds the pitcher in every pose. The screen then crops
 // to its own shape, which keeps the perspective the same on a tall phone and a wide desktop.
 export const FOCAL=50
 const SENSOR=[36,24],NEAR=.05
-const pad=(w,h)=>({x:Math.max(10,w*.08),top:Math.max(10,h*.06),bottom:Math.max(26,h*.07)}) // the caption sits at the bottom
+const pad=(w,h)=>({x:Math.max(8,w*.04),top:Math.max(10,h*.06),bottom:Math.max(26,h*.07)}) // the caption sits at the bottom
 export function createLens(){
  const flat=new T.OrthographicCamera(-1,1,1,-1,.01,20),deep=new T.PerspectiveCamera()
  flat.position.z=5
  let camera=flat,zoom=1,box=[-1.02,1.02,-1.02,1.02] // left, right, bottom, top in metres where the subject stands
- function fit({spheres,centre},rotation,focal,keepZoom=false){
+ function fit({spheres},rotation,focal,keepZoom=false){
   camera=focal?deep:flat
   if(!keepZoom)zoom=1
-  const seen=spheres.map(([p,r])=>[p.clone().sub(centre).applyEuler(rotation),r])
+  const seen=spheres.map(([p,r])=>[p.clone().applyEuler(rotation),r])
   if(!focal){
    const w=Math.max(...seen.map(([v,r])=>Math.abs(v.x)+r))
    const h=Math.max(.8,...seen.map(([v,r])=>Math.abs(v.y)+r)) // a person seen from above should not fill the picture

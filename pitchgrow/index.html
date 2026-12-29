@@ -5,56 +5,118 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; media-src blob:">
 <title>PitchGrow · 自由視角重播</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;max-width:960px;padding:14px;background:#091519;color:#effaf7;font:16px/1.55 system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}b{font:italic 900 24px Arial}i,a,output{color:#b5fa83}a{font-size:14px}h1{font-size:clamp(23px,4vw,34px);margin:18px 0 8px}button,select,label{font:inherit;background:#20343a;color:inherit;border:1px solid #395258;border-radius:12px;padding:10px;min-height:46px;cursor:pointer}button:active,label,#play{background:#bcfa83;color:#102121;font-weight:bold}label{display:block;text-align:center;margin:10px 0}label input{position:absolute;opacity:0;width:1px}label:focus-within{outline:2px solid white}#stage{position:relative;background:radial-gradient(ellipse at center,#22434a,#0c2027);border:1px solid #335459;border-radius:20px;overflow:hidden}canvas{display:block;touch-action:none;width:100%;height:clamp(265px,48dvh,620px)}video{position:absolute;left:10px;bottom:10px;width:22%;max-height:32%;border-radius:10px;pointer-events:none}#hint{position:absolute;top:10px;left:14px;color:#ffd88c;pointer-events:none}#legend{position:absolute;bottom:12px;right:14px;font-size:13px;color:#9fe3ff}small{color:#b6cdcf}nav>*{flex:1;padding:8px 5px;white-space:nowrap}nav{margin:10px 0}output{font:14px monospace}#time,progress{width:100%;accent-color:#bdff87}progress{height:6px}#time{margin:0;height:32px}#status{font-size:14px}.row{margin-top:10px}@media(min-width:760px){#panel:not([hidden]){display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:center}canvas{height:65vh}}
-
-body{background:#0c1019;padding:14px 16px;color:#edf2fb}
-header{padding:4px 0 14px;border-bottom:1px solid #242d40}
-header a{text-decoration:none;color:#bdc9df;font-size:13px}
-h1{font-size:22px;font-weight:650;letter-spacing:1px;display:inline-block;margin:18px 0}
-label{float:right;margin:13px 0;font-size:14px}
-label,#play{background:#bcfa75}
-#status{clear:both;font-size:13px;color:#bfc9db}
-progress{display:block;margin:7px 0;height:4px}
-progress[value="0"],progress[value="1"]{visibility:hidden}
-#stage{background:radial-gradient(ellipse at 50% 47%,#303f58,#161e2e 76%);border-color:#2c394c}
-#demo{position:absolute;top:13px;left:15px;font-size:13px;pointer-events:none;color:#bdd2ee}
-button,select{background:#1d2636;border:1px solid #303c52;font-size:14px;min-height:42px}
-button:active{background:#405371;color:white}
-nav{margin:7px 0}
-video{width:19%;max-height:24%}
-small{font-size:13px;color:#a0b1cc}
-#time{height:27px}
-canvas{height:clamp(250px,calc(100svh - 410px),540px)}
-#panel:has(#demo:not([hidden])) canvas{height:clamp(290px,54svh,580px)}
-@media(min-width:760px){canvas{height:62svh}}
-@media(max-width:350px){h1{font-size:18px}body{padding:10px}}
-#hint{font-size:13px;background:#102032cb;border-radius:8px}#hint:not(:empty){padding:4px 8px}#demo{pointer-events:auto;z-index:1;top:5px;left:6px;background:#101827aa;padding:6px 10px}[hidden]{display:none!important}#events button{font-size:13px;padding:6px 3px;color:#b6f785}#pitch{font-size:16px}canvas{height:clamp(245px,calc(100svh - 510px),550px)}@media(min-width:760px){canvas{height:64svh}}#layers button[aria-pressed=true]{background:#bcfa83;color:#102121;font-weight:bold}#layers button[aria-pressed=true]::before{content:"✓ "}#legend{background:#091722bf;border-radius:7px;padding:2px 6px;bottom:6px}canvas{height:clamp(235px,calc(100svh - 553px),550px)}@media(min-width:760px){canvas{height:64svh}}#prev,#next{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-#slope{position:absolute;bottom:3px;left:8px;font-size:11px;line-height:1.5;color:#a9c3cf;background:#102032cb;border-radius:8px;padding:0 6px;pointer-events:none}#quick{position:absolute;top:10px;right:10px;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:#bcfa83;color:#102121;font-size:19px;line-height:1;z-index:1;font-variant-emoji:text}#quick.on{opacity:.5}#panel:has(#transport[hidden]) #quick{display:none}#views{gap:4px;flex-wrap:nowrap;margin-bottom:3px}#views button{padding:4px 0;min-width:0;min-height:50px;font-size:12px;line-height:1.2}#views svg{display:block;width:24px;height:24px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}#views button[aria-pressed=true]{background:#bcfa83;color:#102121;font-weight:bold}#viewline{flex-wrap:nowrap;margin-bottom:6px}#viewnote{flex:1}#lenses{flex:none;gap:0;flex-wrap:nowrap;margin:0;border:1px solid #395258;border-radius:12px;overflow:hidden}#lenses button{flex:none;width:58px;min-height:40px;padding:4px 0;margin:0;border:0;border-radius:0;font-size:14px}#lenses button[aria-pressed=true]{background:#bcfa83;color:#102121;font-weight:bold}#events button[aria-current=true]{background:#bcfa83;color:#102121;font-weight:bold}#lesson{background:#141c2b;border:1px solid #2c394c;border-radius:12px;padding:10px 13px;margin:7px 0;min-height:158px}#lesson strong{color:#b6f785;font-size:16px}#lesson p{margin:3px 0 7px;font-size:15px}#lesson dl{display:flex;gap:8px;margin:0}#lesson dl div{flex:1}#lesson dt{font-size:12px;color:#a0b1cc}#lesson dd{margin:0;font-size:16px;font-weight:650;white-space:nowrap}#lesson small{font-size:12px;display:block;line-height:1.4}#lesson>small{margin-top:6px}
+*{box-sizing:border-box}
+:root{--lime:#bcfa83;--ink:#102121;--line:#303c52;--card:#1d2636}
+body{margin:auto;max-width:1180px;padding:12px 16px;background:#0c1019;color:#edf2fb;font:16px/1.55 system-ui}
+[hidden]{display:none!important}
+button,select,label{font:inherit;font-size:14px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px;cursor:pointer;white-space:nowrap}
+button:active{background:#405371}
+button,#bar{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+select{appearance:none;-webkit-appearance:none;padding-right:26px;background-image:linear-gradient(45deg,#0000 50%,#dbe6f7 50%),linear-gradient(-45deg,#0000 50%,#dbe6f7 50%);background-size:6px 6px;background-position:right 15px center,right 9px center;background-repeat:no-repeat}
+small{font-size:13px;color:#a0b1cc}a,output,i{color:#b5fa83}
+header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+header b{font:italic 900 24px Arial}
+#pitch{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:0 12px;overflow:hidden;max-width:420px;height:48px}#pitch svg{width:40px;height:40px;flex:none}#pitch b{font:700 16px system-ui}#pitch::after{content:"";margin-left:auto;width:9px;height:9px;border:solid #dbe6f7;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);flex:none}
+header label{margin-left:auto}
+.round{width:46px;height:46px;padding:0;justify-content:center;font-size:20px;flex:none}
+svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2}
+#pitch svg,#events svg,dialog svg{stroke-width:7}#pitch svg .arm,#events svg .arm,dialog svg .arm{stroke:#ff9a4d;stroke-width:9}
+.unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+label{display:flex;align-items:center;gap:4px;padding:0 14px;background:var(--lime);color:var(--ink);font-weight:bold;position:relative}
+label input{position:absolute;opacity:0;width:1px}label:focus-within{outline:2px solid white}
+#status{font-size:13px;color:#bfc9db}#status:empty{display:none}
+progress{display:block;width:100%;height:4px;margin:6px 0;accent-color:var(--lime)}progress[value="0"],progress[value="1"]{display:none}
+#stage{position:relative;overflow:hidden;border:1px solid #2c394c;border-radius:20px;background:radial-gradient(ellipse at 50% 47%,#303f58,#161e2e 76%)}
+canvas{display:block;width:100%;height:70svh;touch-action:none}
+video{position:absolute;left:10px;bottom:26px;width:19%;max-height:24%;border-radius:10px;pointer-events:none}
+#stage>small,#stage>span{position:absolute;pointer-events:none;font-size:12px;line-height:1.5;border-radius:8px;padding:0 6px;background:#102032b0}
+#hint{top:10px;left:8px;color:#ffd88c}#hint:empty{display:none}
+#legend{bottom:4px;right:8px;color:#9fe3ff}
+#demo{position:absolute;top:8px;left:8px;font-size:13px;background:#101827b8;z-index:1}
+#stage[aria-busy] canvas{opacity:.45}canvas{transition:opacity .15s}
+#stage #mark{left:0;top:0;font-size:16px;font-weight:750;color:#ffe066;background:#0c1019b8;padding:0 7px}
+#layers{position:absolute;right:8px;top:8px;flex-direction:column;gap:6px;margin:0;z-index:1}
+#layers button{width:46px;height:46px;padding:9px;background:#101827b8;color:#a5b4cc}#layers svg{display:block;width:100%;height:100%}
+nav{display:flex;gap:6px;margin:8px 0}nav>*{flex:1;min-width:0;padding:8px 2px}
+#viewbox{display:flex;gap:4px}#viewbox nav{margin:0;gap:4px}#views{flex:7}#lenses{flex:1}
+#viewbox button{padding:3px 0;min-height:48px;font-size:12px;line-height:1.25}
+#views svg{display:block;width:23px;height:23px;margin:0 auto 1px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+#lens{padding:0!important;overflow:hidden}#lens span{display:block;height:23px;line-height:23px;color:#8e9db6}
+#views button[aria-pressed=true],#layers button[aria-pressed=true],#events button[aria-current=true],#lens .now{background:var(--lime);color:var(--ink);font-weight:bold}
+#events button{height:56px;padding:3px 0;color:#dbe6f7}#events svg{height:50px;width:100%}#events button[aria-current=true] .arm{stroke:#c2410c}
+#transport{display:flex;align-items:center;gap:6px}
+#transport button{width:46px;height:48px;padding:0;font-size:24px;line-height:1;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-variant-emoji:text}
+#transport #play{width:62px;font-size:19px;background:var(--lime);color:var(--ink);border:0}
+#transport div{flex:1;min-width:0;position:relative}#transport select{width:62px;padding:0 18px 0 7px}
+output{position:absolute;top:-8px;left:2px;font:11px monospace}
+#time{display:block;width:100%;height:44px;margin:0;accent-color:var(--lime)}
+#lesson strong{color:#b6f785;font-size:18px}#lesson p{margin:3px 0 7px}#lesson dl{display:flex;gap:8px;margin:0}#lesson dl div{flex:1}
+#lesson dt{font-size:12px;color:#a0b1cc}#lesson dd{margin:0;font-weight:650;white-space:nowrap}#lesson small{font-size:12px;display:block;line-height:1.4}
+dialog{color:inherit;background:#121a28;border:1px solid #2c394c;border-radius:20px;padding:0 16px 20px;width:min(720px,calc(100vw - 32px));max-height:86svh;overscroll-behavior:contain}
+dialog::backdrop{background:#05080dc0}
+dialog header{position:sticky;top:0;z-index:2;margin:0 -16px;padding:10px 16px;background:#121a28;gap:8px}dialog header strong{flex:1;font-size:24px;line-height:1.2}
+dialog header button{width:46px;height:46px;padding:0;font-size:19px}
+.facet{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin:0 0 12px}.facet small{width:100%;line-height:1.2}
+.option{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:5px 2px;line-height:1.2}
+.option svg{height:62px;width:100%}.option svg[viewBox="0 0 32 32"]{height:38px;stroke-width:2.5}.option svg[viewBox="0 0 32 32"] .arm{stroke-width:3.5}
+.option i,.card i{font-style:normal;font-size:12px;color:#94a5c0}.option b{font-size:14px}
+dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}dialog [aria-pressed=true] i{color:#33504a}dialog [aria-pressed=true] svg .arm{stroke:#c2410c}
+#extra svg{display:block;width:26px;height:26px;margin:auto;stroke-width:2}#extra[aria-expanded=true]{border-color:var(--lime);color:var(--lime)}
+.filters{display:flex;flex-wrap:wrap;column-gap:14px}.facet{flex:1 1 100%}.facet:nth-child(1){flex:2 1 0}.facet:nth-child(2){flex:3 1 0}
+.sorts{display:flex;gap:6px;margin-bottom:8px}.sorts button{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
+.card{position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 2px;line-height:1.2}.card svg{height:64px;width:100%}.card b{font-size:16px}
+.card u{position:absolute;top:4px;right:6px;text-decoration:none;font-size:12px;color:#94a5c0}.card u::before{content:"×"}
+.star{border-color:var(--lime)}.star::before{content:"★";position:absolute;top:3px;left:7px;color:var(--lime)}.star[aria-pressed=true]::before{color:var(--ink)}
+#info small{display:block}#info h3{font-size:15px;margin:16px 0 4px}
+.key{display:flex;gap:18px;margin:12px 0}.key span{display:flex;align-items:center;gap:7px;font-size:14px}.key svg{width:44px;height:14px;stroke:#ff9a4d;stroke-width:4}
+@media(min-width:760px),(orientation:landscape){
+ #panel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:20px;align-items:center}
+}
+@media(orientation:landscape) and (max-height:520px){
+ body{padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+ canvas{height:calc(100svh - 76px)}#panel:not([hidden]){gap:12px}#more{display:none}
+}
+@media(max-width:389px){#pitch small{display:none}}
+@media(max-width:759px) and (orientation:portrait){
+ :root{--bar:176px}
+ body{padding:0 12px calc(var(--bar) + 12px + env(safe-area-inset-bottom))}
+ header{margin:0;height:56px;gap:8px}header b{font-size:19px}#pitch{gap:9px;padding:0 10px}#pitch b{font-size:16px}#pitch b+b{display:none}
+ #more{margin-top:12px}
+ dialog{width:100vw;max-width:none;max-height:88svh;margin:auto 0 0;border-width:1px 0 0;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+ #stage{margin:0 -12px;border-width:1px 0;border-radius:0}
+ canvas{height:calc(100svh - 58px - var(--bar) - env(safe-area-inset-bottom))}
+ #status:not(:empty)~#panel canvas{height:calc(100svh - 84px - var(--bar) - env(safe-area-inset-bottom))}
+ #bar{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#0c1019f5;border-top:1px solid #242d40}
+ #bar nav{margin:0 0 6px;gap:4px}#viewbox{gap:3px}#viewbox nav{gap:3px}
+}
 </style>
-<header><b>Pitch<i>Grow</i></b><a href="compare.html">雙片比較與量角 ↗</a></header>
-<h1>自由視角重播</h1>
-<label>＋　匯入影片<input id="file" type="file" accept="video/*"></label>
-<select id="pitch" aria-label="選擇 Driveline 投球示範" style="width:100%;margin-bottom:6px"><option value="" disabled>Driveline 投球示範 · 選球</option></select>
-<div id="status">建議使用 3–5 秒單人全身影片，僅在裝置上分析。</div>
+<header><b>Pitch<i>Grow</i></b><button id="pitch" aria-label="選球"></button><label class="round" aria-label="匯入影片"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6h12v12H3zM15 11l6-4v10l-6-4M9 9v6M6 12h6"/></svg><input id="file" type="file" accept="video/*" aria-label="匯入影片"></label><button id="about" class="round" aria-label="說明、資料來源與授權">ⓘ</button></header>
+<div id="status" role="status"></div>
 <progress id="progress" value="0" max="1"></progress>
 <div id="panel">
-<div id="stage"><button id="demo">切換至站姿</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><button id="quick" aria-label="播放">▶</button><span id="hint"></span><span id="slope" hidden></span><span id="legend">● 左側　<span style="color:#ffbb68">● 右側</span></span></div>
-<div>
-<nav id="views" aria-label="視角"></nav><div class="row" id="viewline"><small id="viewnote" aria-live="polite"></small><nav id="lenses" aria-label="投影方式"></nav></div>
-<nav id="events" hidden><button>抬腿最高</button><button>前腳落地</button><button>最大外旋</button><button>放球</button></nav>
-<section id="lesson" aria-live="polite" hidden></section>
-<nav id="layers" aria-label="顯示圖層"><button aria-pressed="true">人體</button><button aria-pressed="false">關節</button><button aria-pressed="false">連線</button></nav>
-<div id="transport" hidden><div class="row"><output></output><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
-<input id="time" type="range" min="0" max="0" value="0" aria-label="動作時間">
-<nav><button id="prev">上一格</button><button id="play">播放</button><button id="next">下一格</button></nav><small>長按上一格或下一格可連續逐格播放，放開即停。</small></div>
-<nav><button id="out">縮小</button><button id="zoom">放大</button><button id="source" hidden>隱藏原片</button></nav>
-<small>拖曳旋轉。動捕示範每小格 25 公分，綠箭頭指向本壘。個人影片格線僅供參考。</small>
+<div id="stage"><button id="demo">切換至站姿</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><small id="viewnote" class="unseen" aria-live="polite"></small><span id="hint"></span><span id="legend"><span style="color:#5ed6ff">●</span> 左　<span style="color:#ffbb68">●</span> 右</span>
+<nav id="layers" aria-label="顯示圖層"><button aria-pressed="true" aria-label="人體"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.5" r="2.5" fill="currentColor"/><path d="M8 9h8l-1 7H9zM9 16v6M15 16v6M8 9l-3 6M16 9l3 6" fill="currentColor"/></svg></button><button aria-pressed="false" aria-label="關節"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="12" cy="4" r="2.5"/><circle cx="6" cy="10" r="2.5"/><circle cx="18" cy="10" r="2.5"/><circle cx="12" cy="14" r="2.5"/><circle cx="8" cy="21" r="2.5"/><circle cx="16" cy="21" r="2.5"/></g></svg></button><button aria-pressed="false" aria-label="骨架連線"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M5 13l2-5h10l2 5M8 22l1-8h6l1 8"/></svg></button><button aria-pressed="true" aria-label="球的軌跡"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20C3 10 6 5 11 5"/><path d="M14 6h.01M17.500 7.500h.01" stroke-width="3"/><circle cx="21" cy="10" r="2" fill="currentColor"/></svg></button></nav></div>
+<div id="controls">
+<div id="bar">
+<div id="viewbox"><nav id="views" aria-label="視角"></nav><nav id="lenses"></nav></div>
+<nav id="events" hidden><button aria-label="抬腿最高"></button><button aria-label="前腳落地"></button><button aria-label="最大外旋"></button><button aria-label="放球"></button><button aria-label="收尾"></button></nav>
+<div id="transport" hidden><button id="prev" aria-label="上一格">‹</button><button id="play" aria-label="播放">▶</button><button id="next" aria-label="下一格">›</button><div><output></output><input id="time" type="range" min="0" max="0" value="0" aria-label="動作時間"></div><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
+</div>
+<nav id="more"><button id="out" aria-label="縮小">−</button><button id="zoom" aria-label="放大">＋</button><button id="source" hidden>隱藏原片</button></nav>
 </div></div>
-<details><summary>Driveline 示範來源與使用限制</summary>
-<small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。從 411 球直球中，先排除事件或力板資料不全的球，再依骨長、標記點與手肘關節的穩定程度排名。每個臂位從排名前半的球裡，選放球後錄得最久的幾球，不重複投手，且左右投都有。多數錄影在放球後約 0.2 秒就結束，「學習示範」是唯一錄到後腳跨出、身體放鬆的一球，所以選它，但量測排名在中段。示範標題下的「放球後」是放球後錄到的秒數，「量測」是排名。播放到最後會放慢停住，姿勢與時間仍是原始紀錄。臂角 14.2° 那球名次較後，因為是資料中最低的臂位而保留。<br>
-實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：肌肉粗細、手指握法、棒球位置與飛行路線。資料裡沒有球。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
+<dialog id="picker" aria-label="選球"></dialog>
+<dialog id="info" aria-label="說明"><header><strong id="pitchname"></strong><button id="close" aria-label="關閉">✕</button></header>
+<small id="facts"></small><small id="slope"></small>
+<section id="lesson" aria-live="polite" hidden></section>
+<div class="key"><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M3 7h38"/></svg>手的實測路徑</span><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M4 7h38" stroke-dasharray=".1 9"/></svg>推估球路</span></div>
+<p><a href="compare.html">雙片比較與量角 ↗</a></p>
+<h3>Driveline 示範來源與使用限制</h3>
+<small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。411 球都是直球。篩選器收錄其中 392 球：排除 11 球事件、力板或標記資料不全，以及 8 球標記點遺失、手掌標記相反或腳與丘面對不上。「量測最穩」依骨長、標記點與手肘關節的穩定程度排名，不是投得好不好。多數錄影在放球後約 0.2 秒就結束，★ 是唯一錄到後腳跨出、身體放鬆的一球，但它的量測排名在中段。小人圖是放球瞬間從本壘看過去的實測關節，橘色是投球手臂。播放到最後會放慢停住，姿勢與時間仍是原始紀錄。<br>
+實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：肌肉粗細、手指握法、棒球位置與飛行路線（只有球速是實測）。資料裡沒有球，也沒有球的轉動。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
 投手為 18 到 28 歲，數字是他們的實際動作，不是兒童的標準，也不是評分。<br>
-動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small></details>
-<p id="fit"></p><p><small>個人影片：補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
-<script src="ai.js"></script><script type="module" src="replay.js?v=20261229e"></script>
+動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small>
+<h3>匯入影片</h3><small>建議使用 3–5 秒單人全身影片，僅在裝置上分析。</small><p id="fit"></p><p><small>個人影片：補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
+</dialog>
+<script src="ai.js"></script><script type="module" src="replay.js?v=20261229f"></script>
 </html>

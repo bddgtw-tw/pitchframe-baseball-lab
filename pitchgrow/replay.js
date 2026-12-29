@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229e'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229f'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,7 +6,7 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {createLens} from './lens.js?v=20261229e'
+import {createLens} from './lens.js?v=20261229f'
 const lens=createLens()
 const body=new T.Group()
 scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
@@ -14,20 +14,23 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229e'
-import {skeleton} from './skeleton.js?v=20261229e'
+import {mannequin,demo,standing} from './avatar.js?v=20261229f'
+import {skeleton} from './skeleton.js?v=20261229f'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229e'
-import {createBall} from './ball.js?v=20261229e'
-import {lesson,stepAt} from './lesson.js?v=20261229e'
+import {measuredFigure,readFrames} from './measured.js?v=20261229f'
+import {createBall} from './ball.js?v=20261229f'
+import {createMarks} from './marks.js?v=20261229f'
+import {createPicker,outline} from './picker.js?v=20261229f'
+import {lesson,stepAt} from './lesson.js?v=20261229f'
 const measured=measuredFigure(figure),ball=createBall(body)
 let teach
 const overlay=skeleton(body)
-const layers=[figure,overlay.dots,overlay.links]
+const marks=createMarks(body,$('stage'))
+const layers=[figure,overlay.dots,overlay.links,ball.trail]
 const controls=[...document.querySelectorAll('#layers button')]
 function applyLayers(){
  layers.forEach((layer,i)=>layer.visible=controls[i].getAttribute('aria-pressed')==='true')
@@ -42,19 +45,25 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {moundCorners} from './mound.js?v=20261229e'
-import {createViews,subject} from './views.js?v=20261229e'
-import {createFloor} from './floor.js?v=20261229e'
+import {groundLevel} from './mound.js?v=20261229f'
+import {createViews,subject} from './views.js?v=20261229f'
+import {createFloor} from './floor.js?v=20261229f'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
 function draw(){
  updateFloor.group.visible=body.rotation.x>-.01 // the ground must not hide a view from below
  if(!renderer||!canvas.clientWidth)return
- body.position.copy(shown.centre).applyEuler(body.rotation).negate() // turn about the middle of the motion
+ body.position.copy(shown.track[index]??shown.track[0])
+ if(part&&shown.track[index+1])body.position.lerp(shown.track[index+1],part)
+ body.position.applyEuler(body.rotation).negate() // the camera travels with the pitcher
+ body.updateMatrixWorld()
+ lens.camera.updateMatrixWorld()
+ marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
  renderer.render(scene,lens.camera)
 }
-// The view is fitted to the whole motion, not to the current frame, so nothing leaves the picture while it plays.
+// One size for the whole motion, so nothing leaves the picture or changes scale while it plays.
+let index=0,part=0 // frame shown, and how far on to the next
 let shown=subject([{points:retarget(demo())}])
 function resize(){
  if(!renderer||!canvas.clientWidth)return
@@ -75,9 +84,19 @@ const angles=createViews($('views'),$('viewnote'),$('lenses'),(angle,focal)=>{
  resize()
 })
 let lastPointer
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);lastPointer=e}
+const fingers=new Map() // two of them pinch
+const spread=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);lastPointer=e}
+canvas.onpointerup=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);lastPointer=[...fingers.values()][0]}
 canvas.onpointermove=e=>{
- if(!lastPointer||!canvas.hasPointerCapture(e.pointerId))return
+ if(!lastPointer||!fingers.has(e.pointerId))return
+ if(fingers.size===2){
+  const before=spread()
+  fingers.set(e.pointerId,e)
+  if(before)zoom(spread()/before)
+  return
+ }
+ fingers.set(e.pointerId,e)
  body.rotation.y+=(e.clientX-lastPointer.clientX)*.014
  body.rotation.x=T.MathUtils.clamp(body.rotation.x+(e.clientY-lastPointer.clientY)*.012,-1.55,1.55)
  lastPointer=e
@@ -91,7 +110,8 @@ function pose(points,frame){
  if(!points)return draw()
  const recorded=!!frame?.facing
  wooden.visible=!recorded
- measured.group.visible=ball.group.visible=recorded
+ measured.group.visible=recorded
+ if(!recorded)ball.group.visible=false
  if(recorded){
   measured.update(points,frame.facing,ball.released(frame))
   ball.update(frame)
@@ -120,18 +140,21 @@ try{
  $('status').textContent='請開啟 WebGL 或使用雙片比較。'
 }
 let profile=proportions
-let frames=[],index=0,playing=false,clock=0,job,model
+let frames=[],playing=false,clock=0,job,model
 const timeline=$('time')
 function showTime(){
- document.querySelector('output').textContent=frames[index].time.toFixed(2)+' / '+frames.at(-1).time.toFixed(2)+' 秒'
+ document.querySelector('output').textContent=frames[index].time.toFixed(2)+' / '+frames.at(-1).time.toFixed(2)
 }
 function display(i){
  index=Math.max(0,Math.min(frames.length-1,i))
  const frame=frames[index]
  if(!frame)return
  timeline.value=index
+ part=0
  pose(frame.points,frame)
  if(sample)showLesson()
+ marks.show(sample&&!playing?steps.indexOf(index):-1,frame.points,sample)
+ if(!playing)draw()
  if(frame.filled)$('hint').textContent='補格推估 · 請對照原片'
  else if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
  showTime()
@@ -141,18 +164,18 @@ const HOLD=.8,EASE=.25 // seconds
 let resting=false // a demo opens still, at the top of the leg lift; the first play then runs the whole pitch
 function mark(on){
  playing=on
- $('play').textContent=on?'暫停':'播放'
- $('quick').textContent=on?'❚❚':'▶'
- $('quick').classList.toggle('on',on)
- $('quick').setAttribute('aria-label',on?'暫停':'播放')
+ $('play').textContent=on?'❚❚':'▶'
+ $('play').setAttribute('aria-label',on?'暫停':'播放')
 }
-$('quick').onclick=()=>$('play').click()
+$('about').onclick=()=>$('info').showModal()
+$('info').onclick=e=>{if(e.target===$('info')||e.target.id==='close')$('info').close()}
 function pause(){
  mark(false)
  cancelAnimationFrame(clock)
 }
+let steps=[] // where each of the five phases starts
 function showLesson(){
- const now=stepAt(sample.events,index)
+ const now=stepAt(steps,index)
  if($('lesson').dataset.step===sample.id+now)return
  $('lesson').dataset.step=sample.id+now
  $('events').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',String(i===now)))
@@ -210,6 +233,7 @@ $('play').onclick=()=>{
   if(i===frames.length-1)return pause()
   const a=frames[index],b=frames[index+1]
   if(!sample&&a.points&&b.points&&b.time-a.time<=.13&&time>a.time){
+   part=(time-a.time)/(b.time-a.time)
    pose(between(a.points,b.points,(time-a.time)/(b.time-a.time),profile))
    $('hint').textContent=a.uncertain||b.uncertain?'補間 · 部分關節可信度低':'補間推估'
   }
@@ -243,8 +267,13 @@ $('file').onchange=async e=>{
  pause()
  sample=null
  resting=false
- picker.value=''
- $('events').hidden=$('lesson').hidden=$('slope').hidden=true
+ $('events').hidden=$('lesson').hidden=true
+ $('pitch').innerHTML='<b>影片</b>'
+ $('stage').removeAttribute('aria-busy')
+ controls[3].hidden=true
+ marks.show(-1)
+ ball.clear()
+ $('facts').textContent=''
  profile=proportions
  $('fit').textContent=''
  frames=[]
@@ -321,67 +350,70 @@ $('file').onchange=async e=>{
  }
 }
 
-const picker=$('pitch')
-let samples=[],ranked=0
-async function loadPitch(){
+let samples=[],ranked=0,picker
+async function loadPitch(selected){
  job?.abort()
  job=new AbortController()
  const {signal}=job
  pause()
- const selected=samples.find(item=>item.id===picker.value)
- if(!selected)return
- $('status').textContent='載入 Driveline 動捕資料…'
+ $('stage').setAttribute('aria-busy','true')
+ $('status').textContent=''
  try{
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229e',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229f',{signal})
   const data=await response.json()
   if(signal.aborted)return
   setup()
   sample=selected
   frames=readFrames(data)
   for(const frame of frames)frame.mound=data.mound
+  steps=[...sample.events,frames.findIndex(f=>f.time>=frames[sample.events[3]].time+.06)]
   measured.load(data.body,sample.hand==='右')
-  ball.load(frames,sample.events[3],sample.hand==='右',data.plate,sample.speed)
+  ball.load(frames,sample.events[0],sample.events[3],sample.hand==='右',data.plate,sample.speed)
   $('panel').hidden=false
   $('transport').hidden=false
   $('source').hidden=video.hidden=true
   $('demo').hidden=true
   $('events').hidden=$('lesson').hidden=false
+  $('pitch').innerHTML=picker.face(sample)+'<b>'+sample.speed+'<small> mph</small></b><b>'+sample.angle+'°</b>'
+  $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投 '+sample.speed+' mph，臂角 '+sample.angle+'°')
+  // Each phase button shows this pitch's own pose at that moment, seen from third base.
+  $('events').querySelectorAll('button').forEach((b,i)=>{
+   const {points}=frames[i<4?sample.events[i]:frames.length-1],hip=points[23]
+   b.innerHTML=outline([0,11,12,13,14,15,16,23,24,25,26,27,28].map(j=>[Math.round((points[j].x-hip.x)*100),Math.round((points[j].y-hip.y)*100)]),sample.hand==='右')
+  })
+  $('pitchname').textContent='投手 '+sample.user
   $('progress').value=0
   $('fit').textContent=''
-  $('status').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 放球後 '+sample.after.toFixed(2)+' 秒 · 量測 '+sample.rank+'/'+ranked
-  $('slope').hidden=false
-  $('slope').textContent='投手丘坡度約 '+data.mound.slope.toFixed(1)+'°（實測）· 棒球位置為推估'
+  $('status').textContent=''
+  $('facts').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 放球後 '+sample.after.toFixed(2)+' 秒 · 量測 '+sample.rank+'/'+ranked
+  $('slope').textContent='投手丘坡度 '+data.mound.slope.toFixed(1)+'°（實測）'
+  controls[3].hidden=false
   timeline.max=frames.length-1
-  shown=subject(frames,moundCorners(data.mound))
+  shown=subject(frames,groundLevel(data.mound)-.05)
   angles.use('pitch')
   resize()
   resting=true
   display(sample.events[0])
  }catch(error){
   if(!signal.aborted)$('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+ }finally{
+  if(job.signal===signal)$('stage').removeAttribute('aria-busy')
  }
 }
 async function initSamples(){
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229e')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229f')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
-  new Set(samples.map(item=>item.group)).forEach(name=>{
-   const group=document.createElement('optgroup')
-   group.label=name
-   for(const item of samples.filter(item=>item.group===name)){
-    group.append(new Option(name+' · '+item.hand+'投 '+item.speed+' mph · 臂角 '+item.angle+'°',item.id))
-   }
-   picker.append(group)
-  })
-  picker.onchange=loadPitch
-  if(!job){picker.value=samples[0].id;loadPitch()}
+  picker=createPicker($('picker'),samples,loadPitch)
+  $('pitch').onclick=()=>picker.open(sample?.id)
+  if(!job)loadPitch(samples[0])
  }catch{
   if(!job)$('status').textContent='無法讀取示範清單，仍可匯入影片。'
  }
 }
 $('events').querySelectorAll('button').forEach((button,i)=>{
- button.onclick=()=>step(sample.events[i])
+ button.onclick=()=>step(sample.events[i]??frames.length-1) // the finish is where the recording ends
 })
 initSamples()
