@@ -43,7 +43,7 @@ function zoom(factor){
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['rear',Math.PI]]){
- $(id).onclick=()=>{body.rotation.set(0,angle,0);draw()}
+ $(id).onclick=()=>{body.rotation.set(.09,angle,0);draw()}
 }
 let lastPointer
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);lastPointer=e}
@@ -60,7 +60,7 @@ function pose(points){
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
  paint(points)
- grid.position.y=-.94
+ grid.position.y=$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
  draw()
 }
 function setup(){
@@ -70,9 +70,9 @@ function setup(){
 }
 try{
  setup()
- body.rotation.set(.17,-.34,0)
- pose(retarget(standing()))
- let pitching=false
+ body.rotation.set(.09,-.12,0)
+ pose(retarget(demo()))
+ let pitching=true
  $('demo').onclick=()=>{
   pitching=!pitching
   pose(retarget(pitching?demo():standing()))
