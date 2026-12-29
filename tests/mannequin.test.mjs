@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../pitchgrow/three.js';
 import { parse, rig } from '../pitchgrow/mannequin.js';
+import { retarget } from '../pitchgrow/rig.js';
 import { demo } from '../pitchgrow/avatar.js';
 
 const file = fs.readFileSync(new URL('../pitchgrow/mannequin.glb', import.meta.url));
@@ -63,4 +64,23 @@ test('missing landmarks hide only what depends on them, without NaN', () => {
   assert.equal(at('foreArmR').visible, true);
   const q = demo(); q[23] = null; paint(q);
   assert.ok(body.children.every(n => !n.visible));
+});
+
+test('replay retargeting keeps hands and feet attached', () => {
+  const raw = Array.from({ length: 33 }, () => new T.Vector3());
+  demo().forEach((v, i) => { if (v) raw[i] = v.clone().multiplyScalar(1.3); });
+  for (const s of [0, 1]) {
+    raw[17 + s] = raw[15 + s].clone().add(new T.Vector3(.02, .07, -.03));
+    raw[21 + s] = raw[15 + s].clone().add(new T.Vector3(.02, .03, .04));
+    raw[29 + s] = raw[27 + s].clone().add(new T.Vector3(0, -.05, -.04));
+  }
+  const p = retarget(raw), again = retarget(p);
+  for (const [i, anchor] of [[17, 15], [21, 15], [29, 27]]) for (const s of [0, 1]) {
+    const offset = raw[i + s].clone().sub(raw[anchor + s]);
+    assert.ok(p[i + s].clone().sub(p[anchor + s]).distanceTo(offset) < 1e-9);
+    assert.ok(again[i + s].distanceTo(p[i + s]) < 1e-6);
+  }
+  const { body, paint } = make();
+  paint(p);
+  assert.ok(body.children.every(n => n.visible));
 });

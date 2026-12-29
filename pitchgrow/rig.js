@@ -23,6 +23,8 @@ export function retarget(raw,previous){
    p[b].copy(p[a]).add(direction.setLength(length))
   }
  }
+ // Pinky, thumb and heel only set hand and foot facing, so carry them along unscaled.
+ for(const [i,anchor] of [[17,15],[21,15],[29,27]])for(const s of [0,1])if(raw[i+s])p[i+s].sub(raw[anchor+s]).add(p[anchor+s])
  return p
 }
 

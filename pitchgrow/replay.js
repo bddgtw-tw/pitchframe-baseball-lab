@@ -14,7 +14,13 @@ sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
 import {mannequin,demo} from './avatar.js'
-const paint=mannequin(body)
+import {load} from './mannequin.js'
+let paint,current
+// Rig.js limbs are about 1.12 times the model's own size.
+const figure=new T.Group()
+figure.scale.setScalar(1.12)
+body.add(figure)
+load(figure).catch(()=>{figure.removeFromParent();return mannequin(body)}).then(ready=>{paint=ready;if(current){paint(current);draw()}})
 const grid=new T.GridHelper(4,20,0x527184,0x395263)
 grid.material.transparent=true
 grid.material.opacity=.35
@@ -56,10 +62,11 @@ canvas.onpointermove=e=>{
 }
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
 function pose(points){
+ current=points
  body.visible=!!points
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
- paint(points)
+ paint?.(points)
  grid.position.y=-.94
  draw()
 }
