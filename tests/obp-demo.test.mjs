@@ -38,9 +38,9 @@ for(const pitch of list.pitches){
   if(i<=pitch.events[3]){
    assert.ok(sphere.position.distanceTo(wrist)<.15,'ball left the hand early')
    if(i>pitch.events[1])assert.ok(sphere.position.distanceTo(wrist)<sphere.position.distanceTo(other),'ball in the wrong hand')
-  }else if(last){
+  }else if(last&&ball.group.visible){ // until it reaches the plate; gravity adds a little speed on the way
    const mph=sphere.position.distanceTo(last.at)/(f.time-last.time)/.44704
-   assert.ok(Math.abs(mph-pitch.speed)<pitch.speed*.02,`${pitch.id} ball at ${mph} mph`)
+   assert.ok(Math.abs(mph-pitch.speed)<pitch.speed*.025,`${pitch.id} ball at ${mph} mph`)
    assert.ok(sphere.position.x>last.at.x)
   }
   last={at:sphere.position.clone(),time:f.time}
@@ -61,12 +61,12 @@ for(const [id,...side] of [['front',1,0,0],['back',-1,0,0],['right',0,0,1],['lef
 for(const id of ['front','back','right','left'])assert.ok(seen(id,'pitch',0,1,0).y>1-1e-9,id+' is not level')
 assert.ok(['x','y','z'].every((axis,i)=>Math.abs(seen('iso','pitch',...[0,1,2].map(k=>+(k===i))).z-1/Math.sqrt(3))<1e-9))
 assert.ok(seen('front','clip',0,0,1).z>1-1e-9&&seen('right','clip',-1,0,0).z>1-1e-9)
-assert.equal(views.length,8)
+assert.equal(views.length,7)
 console.log('Standard view checks passed')
 
 // Mound: both planted soles rest on the measured ramp.
 const {heightAt,moundCorners}=await load('mound.js')
-const {subject}=await load('views.js'),{createLens}=await load('lens.js')
+const {subject}=await load('views.js'),{createLens,FOCAL}=await load('lens.js')
 let gap=0
 for(const pitch of list.pitches){
  const data=read(pitch.id+'.json'),frames=readFrames(data),m=data.mound
@@ -78,7 +78,7 @@ for(const pitch of list.pitches){
  gap=Math.max(gap,...g);if(process.argv[2])console.log(pitch.id,g)
  // Every frame stays inside the picture in every view, on a phone, a tall and a wide screen.
  const s=subject(frames,moundCorners(m)),lens=createLens()
- for(const {id,focal} of views)for(const [w,h] of [[358,235],[358,600],[930,510]])for(const mm of focal?[35,focal,85]:[0]){
+ for(const {id} of views)for(const [w,h] of [[358,235],[358,600],[930,510]])for(const mm of [0,FOCAL]){
   const e=new T.Euler(...rotation(id,'pitch'),0)
   lens.fit(s,e,mm);lens.layout(w,h);lens.camera.updateMatrixWorld()
   const away=lens.camera.position.z

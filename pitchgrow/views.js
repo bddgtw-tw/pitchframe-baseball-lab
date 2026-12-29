@@ -1,11 +1,10 @@
-// Seven standard views, as in 3D modelling tools, and one through a real lens. "Front" faces the pitcher from home plate, whichever hand
+// Seven standard views, as in 3D modelling tools, each flat or through a real lens. "Front" faces the pitcher from home plate, whichever hand
 // they throw with; for an imported clip it is the direction the phone filmed from.
 import * as T from './three.js'
-import {FOCAL} from './lens.js?v=20261229d'
+import {FOCAL} from './lens.js?v=20261229e'
 const Q=Math.PI/2
 export const views=[
- {id:'iso',name:'等角',turn:[Math.atan(Math.SQRT1_2),Q/2]},
- {id:'lens',name:'透視',turn:[.3,Q/2],focal:FOCAL},
+ {id:'iso',name:'立體',turn:[Math.atan(Math.SQRT1_2),Q/2]},
  {id:'top',name:'上',turn:[Q,null]},
  {id:'front',name:'前',turn:[0,0]},
  {id:'right',name:'右',turn:[0,Q]},
@@ -14,8 +13,8 @@ export const views=[
  {id:'bottom',name:'下',turn:[-Q,null]}
 ]
 const notes={
- pitch:{iso:'右前方斜上方，看立體感',lens:FOCAL+'mm 鏡頭，近的大、遠的小',top:'從正上方往下看，右邊是本壘',front:'捕手方向，正對投手',right:'三壘側，正側面',left:'一壘側，正側面',back:'二壘方向，投手背後',bottom:'從正下方往上看，地面已隱藏'},
- clip:{iso:'斜上方，看立體感',lens:FOCAL+'mm 鏡頭，近的大、遠的小',top:'從正上方往下看',front:'手機拍攝的方向',right:'由拍攝方向轉到人的右側',left:'由拍攝方向轉到人的左側',back:'拍攝方向的背面',bottom:'從正下方往上看，地面已隱藏'}
+ pitch:{iso:'右前方斜上方，看立體感',top:'從正上方往下看，右邊是本壘',front:'捕手方向，正對投手',right:'三壘側，正側面',left:'一壘側，正側面',back:'二壘方向，投手背後',bottom:'從正下方往上看，地面已隱藏'},
+ clip:{iso:'斜上方，看立體感',top:'從正上方往下看',front:'手機拍攝的方向',right:'由拍攝方向轉到人的右側',left:'由拍攝方向轉到人的左側',back:'拍攝方向的背面',bottom:'從正下方往上看，地面已隱藏'}
 }
 // Body rotation [x, y] for a view. Pitches run along +x, clips face the camera.
 export function rotation(id,kind){
@@ -36,7 +35,6 @@ export function subject(frames,corners=[]){
 // A small house, drawn from each side.
 const icon={
  iso:'M3 10 8 4l9 3-5 6zM3 10v7l9 4v-8M12 13l5-6 4 5v6l-9 3M15 19v-4l3-1v4',
- lens:'M10 3 3 8v8l7 5zM10 3l11 6v6l-11 6M15 18v-6l3 1v4',
  top:'M4 5h16v14H4zM12 5v14M2 15h4v4H2z',
  front:'M4 21V10l8-7 8 7v11zM9 21v-7h6v7',
  right:'M3 9h18v12H3zM5 4h14l2 5H3zM14 13h4v4h-4z',
@@ -44,16 +42,26 @@ const icon={
  back:'M4 21V10l8-7 8 7v11z',
  bottom:'M4 5h16v14H4zM2 15h4v4H2'
 }
-export function createViews(nav,note,turn){
- let kind='clip',current
- const buttons=views.map(({id,name})=>{
+// Two choices: the direction, and flat or through a lens. turn(angle, focal) gets no angle when only the lens or the
+// subject changed; focal is 0 for flat.
+export function createViews(nav,note,lenses,turn){
+ let kind='clip',current,focal=0
+ const make=(parent,id,html,click)=>{
   const b=document.createElement('button')
-  b.id='view-'+id
-  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon[id]+'"/></svg><span>'+name+'</span>'
-  b.onclick=()=>show(id)
-  nav.append(b)
+  b.id=id
+  b.innerHTML=html
+  b.onclick=click
+  parent.append(b)
   return b
+ }
+ const buttons=views.map(({id,name})=>make(nav,'view-'+id,'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon[id]+'"/></svg><span>'+name+'</span>',()=>show(id)))
+ const modes=[[0,'等角','沒有遠近變形'],[FOCAL,'透視',FOCAL+'mm 鏡頭，近的大、遠的小']].map(([mm,name,text])=>{
+  const b=make(lenses,mm?'lens':'flat',name,()=>{focal=mm;press();turn(null,focal)})
+  b.setAttribute('aria-label',name+'，'+text)
+  return [b,mm]
  })
+ const press=()=>modes.forEach(([b,mm])=>b.setAttribute('aria-pressed',String(mm===focal)))
+ press()
  function mark(id){
   current=id
   buttons.forEach((b,i)=>{
@@ -64,7 +72,7 @@ export function createViews(nav,note,turn){
  }
  function show(id){
   mark(id)
-  turn(rotation(id,kind),views.find(v=>v.id===id).focal)
+  turn(rotation(id,kind),focal)
  }
  return {
   show,
@@ -74,7 +82,7 @@ export function createViews(nav,note,turn){
   use(next){
    if(next!==kind||current===undefined){kind=next;show(next==='pitch'?'right':'front')}
    else if(current)show(current)
-   else turn() // a dragged angle stays, fitted to the new subject
+   else turn(null,focal)
   }
  }
 }

@@ -25,6 +25,7 @@ CLUSTER = {'head': ['LFHD', 'RFHD', 'LBHD', 'RBHD'], 'chest': ['C7', 'T10', 'CLA
            'footR': ['RHEE', 'RTOE', 'RANK', 'RMANK']}
 # Arm slot bands on Driveline's arm_slot. They are ours, not an official grouping.
 BANDS = [('3/4', 37, 47), ('高臂位', 50, 90), ('低臂位', 0, 31)]
+COMPLETE = 1.0    # seconds recorded after release that show the whole finish
 EXTRA = ['1562_1']    # lowest arm slot in the set; kept for variety in spite of its rank
 METRICS = {'cog': 'cog_velo_pkh', 'stride': 'stride_length', 'sep': 'rotation_hip_shoulder_separation_fp',
            'layback': 'max_shoulder_external_rotation', 'elbow': 'elbow_flexion_mer',
@@ -72,6 +73,7 @@ def quality(sp):
                 bone=max(spread(norm(xyz(g, a) - xyz(g, b))) for a, b in bones),
                 rigid=max(float(np.nanstd(norm(k[a] - k[b])[w])) * 1000 for a, b in pairs),
                 joint=spread(norm((k[s + 'ELB'] + k[s + 'MELB']) / 2 - xyz(g, 'elbow_jc'))),
+                after=float(g.time.iloc[-1] - e.BR_time),
                 ok=abs(touch / 1080 - e.fp_10_time) <= .003 and e.pkh_time >= .3 and g.time.iloc[-1] - e.BR_time >= .15)
 
 
@@ -80,14 +82,16 @@ def choose():
     q['score'] = sum(q[c].rank(pct=True) for c in ('bone', 'rigid', 'joint')) / 3
     q = q.sort_values('score').reset_index(drop=True)
     q['rank'] = q.index + 1
-    # The teaching pitch: steadily tracked (best quarter) and mid-range on every number the lesson shows.
+    # Most recordings stop .2 s after release, in the middle of the follow-through. Only one runs on until the back
+    # foot has stepped through and the arm hangs loose. It is the teaching pitch, though its tracking is mid-table;
+    # its numbers must still be ordinary (inside the middle 80 % of all pitches).
     share = poi[[c for c in METRICS.values() if c != 'pitch_speed_mph'] + ['arm_slot']].rank(pct=True).loc[q.sp].to_numpy()
-    q['middle'] = ((share >= .25) & (share <= .75)).sum(1)
     q['usual'] = ((share >= .1) & (share <= .9)).all(1)
-    best = q[q.ok & q.usual & (q['rank'] <= len(q) / 4)].sort_values(['middle', 'rank'], ascending=[False, True]).head(1)
+    best = q[q.ok & q.usual & (q.after >= COMPLETE)].head(1)
     chosen = [('學習示範', r) for r in best.to_dict('records')]
-    for name, low, high in BANDS:
-        band = q[q.ok & q.slot.ge(low) & q.slot.lt(high)].drop_duplicates('user')
+    for name, low, high in BANDS:   # better-tracked half, longest finish first
+        band = q[q.ok & q.slot.ge(low) & q.slot.lt(high) & (q['rank'] <= len(q) / 2)]
+        band = band.sort_values(['after', 'rank'], ascending=[False, True]).drop_duplicates('user')
         pick = band.head(3)
         for hand in 'LR':     # show both hands in every band
             if hand not in set(pick.hand):
@@ -225,7 +229,7 @@ for band, r in chosen:
     sp = r['sp']; events, report = export(sp); reports.append(report)
     m, p = meta.loc[sp], poi.loc[sp]
     index.append(dict(id=sp, group=band, user=int(m.user), age=round(m.age_yrs), hand='右' if p.p_throws == 'R' else '左',
-                      speed=float(p.pitch_speed_mph), angle=round(float(p.arm_slot), 1), rank=int(r['rank']), events=events,
+                      speed=float(p.pitch_speed_mph), angle=round(float(p.arm_slot), 1), rank=int(r['rank']), after=round(r['after'], 2), events=events,
                       metrics={a: round(float(p[c]) * (100 if a == 'stride' else 1), 2 if a == 'cog' else 1) for a, c in METRICS.items()}))
 norms = {a: [round(float(v) * (100 if a == 'stride' else 1), 2 if a == 'cog' else 1) for v in poi[c].quantile([.25, .75])] for a, c in METRICS.items()}
 (OUT / 'index.json').write_text(json.dumps(dict(ranked=ranked, total=len(poi), norms=norms, pitches=index), ensure_ascii=False, separators=(',', ':')))
