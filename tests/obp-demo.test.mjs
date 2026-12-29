@@ -114,7 +114,7 @@ assert.ok(fastest<4&&jerk<25)
  assert.ok(off.elbow.at(-1)<6&&off.trunk.at(-1)<.5)
 }
 
-await import('./athlete.test.mjs')
+await import('./toy.test.mjs')
 
 // Key moments: each arc spans exactly the number written beside it. Motion files match their pitch.
 const {measure}=await load('marks.js')

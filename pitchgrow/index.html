@@ -35,7 +35,7 @@ video{position:absolute;left:10px;bottom:26px;width:19%;max-height:24%;border-ra
 #demo{position:absolute;top:8px;left:8px;font-size:13px;background:#101827b8;z-index:1}
 #stage[aria-busy] canvas{opacity:.45}canvas{transition:opacity .15s}
 #tune{position:absolute;right:8px;top:8px;z-index:1;padding:0 16px;font-weight:650;background:#101827d0}#tune[aria-expanded=true]{border-color:var(--lime);color:var(--lime)}
-#layers{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+#layers{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:8px}
 #layers button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:4px 0;min-height:64px;font-size:14px;color:#9fb0c9}
 #layers i{position:relative;width:34px;height:19px;border-radius:10px;border:2px solid #71829d}#layers i::after{content:"";position:absolute;left:2px;top:2px;width:11px;height:11px;border-radius:50%;background:#71829d}
 #layers [aria-checked=true]{color:#fff;font-weight:650;border-color:#6f9a4c}#layers [aria-checked=true] i{background:var(--lime);border-color:var(--lime)}#layers [aria-checked=true] i::after{left:17px;background:var(--ink)}
@@ -101,7 +101,7 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}dialog [aria-
  #status:not(:empty)~#panel canvas{height:calc(100svh - 84px - var(--bar) - env(safe-area-inset-bottom))}
  #bar{position:fixed;z-index:3;left:0;right:0;bottom:0;padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#0c1019f5;border-top:1px solid #242d40}
  body.charts canvas{height:calc(100svh - 155px - var(--bar) - env(safe-area-inset-bottom))}
- #layers{display:none;position:fixed;z-index:4;left:0;right:0;bottom:0;margin:0;gap:6px;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0c1019;border-top:1px solid #242d40}body.layers #layers{display:grid}
+ #layers{display:none;position:fixed;z-index:4;left:0;right:0;bottom:0;margin:0;gap:6px;height:calc(var(--bar) + env(safe-area-inset-bottom));padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#0c1019;border-top:1px solid #242d40;grid-template-columns:repeat(6,1fr)}#layers button{font-size:13px;letter-spacing:-.02em;padding:0}body.layers #layers{display:grid}
  #bar nav{margin:0 0 6px;gap:4px}#viewbox{gap:3px}#viewbox nav{gap:3px}
 }
 </style>
@@ -127,12 +127,13 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}dialog [aria-
 <div class="key"><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M3 7h38"/></svg>手的實測路徑</span><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M4 7h38" stroke-dasharray=".1 9"/></svg>推估球路</span></div>
 <small>白線是重心，由 Driveline 依體節模型計算，不是直接量到。紫色是往本壘的前進，青色是高度。點人物的關節可以看它的軌跡。順序圖每條線都以自己的最快速度為頂點，圓點越早代表越早到最快。步幅、髖肩分離、手臂後仰與前膝伸直是 Driveline 公布的數值，弧線照數值畫，和肢體可能略有出入。抬腿與軀幹前傾由關節位置計算。</small>
 <p><a href="compare.html">雙片比較與量角 ↗</a></p>
+<small>人偶身上的黑線跟著身體轉：胸口、腹部和骨盆的橫線錯開，就是上下半身的扭轉。前臂的直線從手肘順著轉到手掌正面，中間是推算的。小腿的直線跟著膝蓋轉。</small>
 <h3>Driveline 示範來源與使用限制</h3>
 <small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。411 球都是直球。篩選器收錄其中 392 球：排除 11 球事件、力板或標記資料不全，以及 8 球標記點遺失、手掌標記相反或腳與丘面對不上。「量測最穩」依骨長、標記點與手肘關節的穩定程度排名，不是投得好不好。多數錄影在放球後約 0.2 秒就結束，★ 是唯一錄到後腳跨出、身體放鬆的一球，但它的量測排名在中段。小人圖是放球瞬間從本壘看過去的實測關節，橘色是投球手臂。播放到最後會放慢停住，姿勢與時間仍是原始紀錄。<br>
-實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，上臂與大腿的扭轉（手肘、膝蓋兩側的標記點），關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：身體外形與肌肉粗細、脊椎彎曲、手指握法、棒球位置與飛行路線（只有球速是實測）。資料裡沒有球，也沒有球的轉動。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
+實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，上臂與大腿的扭轉（手肘、膝蓋兩側的標記點），關節寬度，四個時間點，以及投手丘坡度與三塊測力板的位置（丘上的細線框）。推估：人偶外形與粗細、脊椎彎曲、手指握法、手套的形狀與開合、棒球位置與飛行路線（只有球速是實測）。資料裡沒有球，也沒有球的轉動。投手板與丘面外緣依 Driveline 實驗室照片換算，丘面高度對齊兩腳踩穩時的鞋底。這是 Driveline 室內的人工草皮斜坡，不是球場的圓形土丘。前腳落地是前腳承受 10% 體重的瞬間。<br>
 投手為 18 到 28 歲，數字是他們的實際動作，不是兒童的標準，也不是評分。<br>
 動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small>
 <h3>匯入影片</h3><small>建議使用 3–5 秒單人全身影片，僅在裝置上分析。</small><p id="fit"></p><p><small>個人影片：補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
 </dialog>
-<script src="ai.js"></script><script type="module" src="replay.js?v=20261229h"></script>
+<script src="ai.js"></script><script type="module" src="replay.js?v=20261229i"></script>
 </html>

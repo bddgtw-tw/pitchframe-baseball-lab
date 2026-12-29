@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229h'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229i'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,7 +6,7 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {createLens} from './lens.js?v=20261229h'
+import {createLens} from './lens.js?v=20261229i'
 const lens=createLens()
 const body=new T.Group()
 const sky=new T.HemisphereLight(0xffffff,0x648392,2)
@@ -15,26 +15,26 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229h'
-import {skeleton} from './skeleton.js?v=20261229h'
+import {mannequin,demo,standing} from './avatar.js?v=20261229i'
+import {skeleton} from './skeleton.js?v=20261229i'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229h'
-import {createBall} from './ball.js?v=20261229h'
-import {createMarks} from './marks.js?v=20261229h'
-import {createPicker} from './picker.js?v=20261229h'
-import {createMotion,createCharts} from './motion.js?v=20261229h'
-import {createLayers} from './layers.js?v=20261229h'
-import {lesson,stepAt} from './lesson.js?v=20261229h'
-import {athleteFigure,loadAthlete,readAxes,GRIP} from './athlete/athlete.js?v=20261229h'
-import {twoTone,studio} from './athlete/look.js?v=20261229h'
+import {measuredFigure,readFrames} from './measured.js?v=20261229i'
+import {createBall} from './ball.js?v=20261229i'
+import {createMarks} from './marks.js?v=20261229i'
+import {createPicker} from './picker.js?v=20261229i'
+import {createMotion,createCharts} from './motion.js?v=20261229i'
+import {createLayers} from './layers.js?v=20261229i'
+import {lesson,stepAt} from './lesson.js?v=20261229i'
+import {toyFigure,loadToy,readAxes,GRIP} from './toy/toy.js?v=20261229i'
+import {plastic,studio} from './toy/look.js?v=20261229i'
 const measured=measuredFigure(figure),ball=createBall(body)
-let athlete,arriving
+let toy,arriving
 // The body is one download for all pitches. If it fails the simple figure stands in, and the next pitch tries again.
-const fetchAthlete=()=>arriving??=loadAthlete().catch(()=>{arriving=null})
+const fetchToy=()=>arriving??=loadToy().catch(()=>{arriving=null})
 let teach
 const overlay=skeleton(body)
 const marks=createMarks(body,$('stage'))
@@ -43,6 +43,7 @@ let moving=null // centre of mass and speeds of the pitch shown
 const still=()=>!playing&&sample.events.indexOf(index)>0
 const layers=createLayers($('layers'),$('tune'),on=>{
  figure.visible=on.body
+ toy?.guides(on.guide)
  overlay.dots.visible=on.dots
  overlay.links.visible=on.links
  ball.carried.visible=on.hand
@@ -55,9 +56,9 @@ const layers=createLayers($('layers'),$('tune'),on=>{
  if(on.mass||on.speed||on.order)fetchMotion()
  draw()
 })
-import {groundLevel} from './mound.js?v=20261229h'
-import {createViews,subject} from './views.js?v=20261229h'
-import {createFloor} from './floor.js?v=20261229h'
+import {groundLevel} from './mound.js?v=20261229i'
+import {createViews,subject} from './views.js?v=20261229i'
+import {createFloor} from './floor.js?v=20261229i'
 const updateFloor=createFloor(body)
 const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
@@ -131,12 +132,12 @@ function pose(points,frame){
  if(!points)return draw()
  const recorded=!!frame?.facing
  wooden.visible=!recorded
- measured.group.visible=recorded&&!athlete
- if(athlete)athlete.group.visible=recorded
- if(renderer)light.use(recorded&&!!athlete,renderer)
+ measured.group.visible=recorded&&!toy
+ if(toy)toy.group.visible=recorded
+ if(renderer)light.use(recorded&&!!toy,renderer)
  if(!recorded)ball.group.visible=false
  if(recorded){
-  ;(athlete??measured).update(points,frame.facing,ball.released(frame))
+  ;(toy??measured).update(points,frame.facing,ball.released(frame))
   ball.update(frame)
  }else paint(points)
  overlay.update(points)
@@ -385,7 +386,7 @@ async function fetchMotion(){
  if(!pitch||moving===pitch.id)return
  moving=pitch.id
  try{
-  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229h')).json()
+  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229i')).json()
   if(sample!==pitch)return
   motion.load(frames,data,pitch,frames[0].mound)
   charts.load(frames,data,pitch)
@@ -404,21 +405,21 @@ async function loadPitch(selected){
  $('stage').setAttribute('aria-busy','true')
  $('status').textContent=''
  try{
-  const waiting=fetchAthlete()
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229h',{signal})
+  const waiting=fetchToy()
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229i',{signal})
   const data=await response.json()
   const asset=await waiting
   if(signal.aborted)return
   setup()
-  if(asset)athlete??=athleteFigure(figure,asset,twoTone())
+  if(asset)toy??=toyFigure(figure,asset,plastic())
   sample=selected
   frames=readFrames(data)
   for(const frame of frames)frame.mound=data.mound
   steps=[...sample.events,frames.findIndex(f=>f.time>=frames[sample.events[3]].time+.06)]
   const right=sample.hand==='右'
-  if(athlete)athlete.load(data.body,right,frames,readAxes(data))
+  if(toy)toy.load(data.body,right,frames,readAxes(data))
   else measured.load(data.body,right)
-  ball.load(frames,sample.events[0],sample.events[3],right,data.plate,sample.speed,athlete?GRIP:undefined)
+  ball.load(frames,sample.events[0],sample.events[3],right,data.plate,sample.speed,toy?GRIP:undefined)
   $('panel').hidden=false
   $('transport').hidden=false
   $('source').hidden=video.hidden=true
@@ -457,7 +458,7 @@ async function initSamples(){
  wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
  draw()
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229h')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229i')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
