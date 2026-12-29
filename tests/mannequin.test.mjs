@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../pitchgrow/three.js';
 import { parse, rig } from '../pitchgrow/mannequin.js';
-import { retarget } from '../pitchgrow/rig.js';
+import { retarget, proportions } from '../pitchgrow/rig.js';
 import { demo } from '../pitchgrow/avatar.js';
 
 const file = fs.readFileSync(new URL('../pitchgrow/mannequin.glb', import.meta.url));
@@ -29,7 +29,8 @@ test('limbs follow the landmarks while segment lengths stay fixed', () => {
   let seed = 7;
   const noise = () => ((seed = seed * 16807 % 2147483647) / 2147483647 - .5) * .12;
   for (let i = 0; i < 200; i++) {
-    const p = demo().map(v => v && new T.Vector3(v.x + noise(), v.y + noise(), v.z + noise()));
+    const raw = demo().map(v => v && new T.Vector3(v.x + noise(), v.y + noise(), v.z + noise()));
+    const p = retarget(Array.from({ length: 33 }, (_, k) => raw[k] ?? new T.Vector3()));
     paint(p);
     for (const s of [0, 1]) for (const [from, to, a, b] of limbs) {
       const A = at(from + 'LR'[s]).position, B = at(to + 'LR'[s]).position;
@@ -83,4 +84,19 @@ test('replay retargeting keeps hands and feet attached', () => {
   const { body, paint } = make();
   paint(p);
   assert.ok(body.children.every(n => n.visible));
+});
+
+test('proportions fitted from the video show on the body, with round joints', () => {
+  const { paint, at } = make();
+  const raw = Array.from({ length: 33 }, (_, k) => demo()[k] ?? new T.Vector3());
+  const span = (a, b) => at(a).position.distanceTo(at(b).position);
+  const measure = profile => {
+    paint(retarget(raw, null, profile));
+    const knee = at('shankL').children.find(m => m.material.name === 'jointL');
+    assert.ok(Math.abs(knee.scale.y * at('shankL').scale.y - at('shankL').scale.x) < 1e-6);
+    return [span('thighL', 'shankL'), span('shankL', 'footL'), span('foreArmL', 'handL'), span('upperArmL', 'upperArmR'), span('thighL', 'thighR')];
+  };
+  const base = measure(proportions);
+  const fitted = measure({ ...proportions, thigh: proportions.thigh * 1.2, shin: proportions.shin * .9, forearm: proportions.forearm * 1.1, shoulderWidth: proportions.shoulderWidth * .8, hipWidth: proportions.hipWidth * .85 });
+  [1.2, .9, 1.1, .8, .85].forEach((ratio, i) => assert.ok(Math.abs(fitted[i] / base[i] - ratio) < 1e-5, `ratio ${i}`));
 });

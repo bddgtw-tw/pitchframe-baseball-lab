@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps} from './rig.js'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js'
 import * as T from './three.js'
 const $=id=>document.getElementById(id)
 window.asset=name=>new URL(name,location.href).href
@@ -13,12 +13,10 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo} from './avatar.js'
+import {mannequin,demo,standing} from './avatar.js'
 import {load} from './mannequin.js'
 let paint,current
-// Rig.js limbs are about 1.12 times the model's own size.
 const figure=new T.Group()
-figure.scale.setScalar(1.12)
 body.add(figure)
 load(figure).catch(()=>{figure.removeFromParent();return mannequin(body)}).then(ready=>{paint=ready;if(current){paint(current);draw()}})
 const grid=new T.GridHelper(4,20,0x527184,0x395263)
@@ -78,10 +76,17 @@ function setup(){
 try{
  setup()
  body.rotation.set(.17,-.34,0)
- pose(demo())
+ pose(retarget(standing()))
+ let pitching=false
+ $('demo').onclick=()=>{
+  pitching=!pitching
+  pose(retarget(pitching?demo():standing()))
+  $('demo').textContent=pitching?'切換至站姿':'切換至投球姿勢'
+ }
 }catch{
  $('status').textContent='請開啟 WebGL 或使用雙片比較。'
 }
+let profile=proportions
 let frames=[],index=0,playing=false,clock=0,job,model
 const timeline=$('time')
 function showTime(){
@@ -131,7 +136,7 @@ $('play').onclick=()=>{
   if(i===frames.length-1)return pause()
   const a=frames[i],b=frames[i+1]
   if(a.points&&b.points&&b.time-a.time<=.13&&time>a.time){
-   pose(between(a.points,b.points,(time-a.time)/(b.time-a.time)))
+   pose(between(a.points,b.points,(time-a.time)/(b.time-a.time),profile))
    $('hint').textContent=a.uncertain||b.uncertain?'補間 · 部分關節可信度低':'補間推估'
   }
   clock=requestAnimationFrame(tick)
@@ -162,6 +167,8 @@ $('file').onchange=async e=>{
  job=new AbortController()
  const {signal}=job
  pause()
+ profile=proportions
+ $('fit').textContent=''
  frames=[]
  interacted=false
  timeline.max=0
@@ -199,7 +206,7 @@ $('file').onchange=async e=>{
     edges.filter(([a,b])=>landmarks[a].visibility>=.55&&landmarks[b].visibility>=.55).length>=5
    const uncertain=valid&&[11,12,13,14,15,16,23,24,25,26,27,28].some(j=>landmarks[j].visibility<.55)
    const points=valid?retarget(raw,frames.at(-1)?.points):null
-   frames.push({time,points,uncertain,multiple:result.length>1})
+   frames.push({time,points,uncertain,multiple:result.length>1,raw:valid?raw:null,visibility:landmarks?.map(p=>p.visibility)})
    timeline.max=i
    if(valid&&++found===1){
     $('panel').hidden=false
@@ -212,10 +219,18 @@ $('file').onchange=async e=>{
     display(i)
    }
    $('progress').value=(i+1)/count
-   $('status').textContent='建模中 '+(i+1)+' / '+count+(found?' · 可先旋轉或播放':'')
+   $('status').textContent='建模中 '+(i+1)+' / '+count+(found?' · 預設比例預覽':'')
    if(found)showTime()
   }
-  const filled=fillShortGaps(frames)
+  const fit=fitBody(frames)
+  profile=fit.profile
+  $('fit').textContent=fit.summary
+  for(const [i,frame] of frames.entries()){
+   if(frame.raw)frame.points=retarget(frame.raw,frames[i-1]?.points,profile)
+   delete frame.raw
+   delete frame.visibility
+  }
+  const filled=fillShortGaps(frames,profile)
   if(found&&!playing)display(index)
   $('status').textContent=found?'已完成 · 辨識 '+found+' 格，補 '+filled+' 格，缺 '+(count-found-filled)+' 格。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
   if(found&&!interacted)$('play').click()

@@ -1,7 +1,10 @@
 import * as T from './three.js'
+import {proportions} from './rig.js'
 // Faceless youth mannequin driven by the 33 MediaPipe world landmarks.
 // Same contract as avatar.js: paint(points), where points[i] is a Vector3 (y up, z toward the camera) or null.
-// Segment lengths never change, so a noisy depth estimate bends the body but cannot stretch it.
+// Give it retargeted points: rig.js keeps lengths constant and fits them to the player. Each part is sized by
+// its length relative to rig.js's defaults, so default proportions show the model exactly as sculpted.
+const SIZE=1.12 // the model stands 1.45 m; rig.js draws a slightly larger figure
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const DOWN=V(0,-1,0)
 
@@ -42,10 +45,13 @@ export function rig({nodes,links},body){
  // Parts sit side by side in the group and get body-space transforms, so any one can be hidden alone.
  for(const n of nodes){n.visible=false;body.add(n)}
  const mid=(a,b)=>a&&b?a.clone().lerp(b,.5):null
- const at=(parent,name)=>rest[name].clone().applyQuaternion(part[parent].quaternion).add(part[parent].position)
+ const at=(parent,name)=>rest[name].clone().multiply(part[parent].scale).applyQuaternion(part[parent].quaternion).add(part[parent].position)
  const basis=(x,y,z)=>new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))
- function put(name,pos,q){
+ function put(name,pos,q,long=1,wide=1){
   const n=part[name]
+  n.scale.set(SIZE*wide,SIZE*long,SIZE)
+  // Joint spheres stay round when their limb is longer or shorter.
+  for(const m of n.children)if(m.material.name.startsWith('joint'))m.scale.y=1/long
   n.position.copy(pos);n.quaternion.copy(q);n.visible=true
  }
  // x across the body wins over the spine direction, so hip and shoulder tilt stay visible.
@@ -68,16 +74,16 @@ export function rig({nodes,links},body){
   return q
  }
  const dir=(a,b)=>a&&b&&a.distanceToSquared(b)>1e-8?b.clone().sub(a).normalize():null
- function limb(side,s,p,[parent,upper,lower,end],[a,b,c],bend,tip){
+ function limb(side,s,p,[parent,upper,lower,end],[a,b,c],[long1,long2],bend,tip){
   const d1=dir(p[a+s],p[b+s])
   if(!part[parent].visible||!d1)return
   const d2=dir(p[b+s],p[c+s])
   // The elbow/knee plane fixes the roll; it fades out as the limb straightens and the plane becomes noise.
   const hinge=d2?d1.clone().cross(d2).multiplyScalar(bend):null
   const trust=hinge?T.MathUtils.smoothstep(hinge.length(),.12,.45):0
-  put(upper+side,at(parent,upper+side),aim(parent,d1,hinge,trust))
+  put(upper+side,at(parent,upper+side),aim(parent,d1,hinge,trust),p[a+s].distanceTo(p[b+s])/proportions[long1])
   if(!d2)return
-  put(lower+side,at(upper+side,lower+side),aim(upper+side,d2,hinge,trust))
+  put(lower+side,at(upper+side,lower+side),aim(upper+side,d2,hinge,trust),p[b+s].distanceTo(p[c+s])/proportions[long2])
   tip(lower+side,end+side)
  }
  return p=>{
@@ -87,13 +93,16 @@ export function rig({nodes,links},body){
   const up=dir(low,top)
   if(!up)return
   const hips=across(p[23],p[24],up),ribs=across(p[11],p[12],up)
-  put('pelvis',low,hips)
+  const tall=low.distanceTo(top)/proportions.torso
+  const hipWide=p[23].distanceTo(p[24])/proportions.hipWidth,ribWide=p[11].distanceTo(p[12])/proportions.shoulderWidth
+  put('pelvis',low,hips,1,hipWide)
   // Place the ribs from the spine line, at the model's own torso length, then bridge the waist.
-  const torso=rest.abdomen.y+rest.chest.y+rest.upperArmL.y
+  const torso=(rest.abdomen.y+rest.chest.y+rest.upperArmL.y)*SIZE*tall
+  const ribScale=V(SIZE*ribWide,SIZE*tall,SIZE)
   const shoulders=low.clone().addScaledVector(up,torso)
-  const chestAt=shoulders.sub(V(0,rest.upperArmL.y,rest.upperArmL.z).applyQuaternion(ribs))
-  put('abdomen',at('pelvis','abdomen').lerp(chestAt.clone().sub(rest.chest.clone().applyQuaternion(ribs)),.5),hips.clone().slerp(ribs,.5))
-  put('chest',chestAt,ribs)
+  const chestAt=shoulders.sub(V(0,rest.upperArmL.y,rest.upperArmL.z).multiply(ribScale).applyQuaternion(ribs))
+  put('abdomen',at('pelvis','abdomen').lerp(chestAt.clone().sub(rest.chest.clone().multiply(ribScale).applyQuaternion(ribs)),.5),hips.clone().slerp(ribs,.5),tall,(hipWide+ribWide)/2)
+  put('chest',chestAt,ribs,tall,ribWide)
   const ears=mid(p[7],p[8])
   if(ears){
    const neckAt=at('chest','neck'),lean=dir(neckAt,ears)
@@ -111,14 +120,14 @@ export function rig({nodes,links},body){
   }
   for(const s of [0,1]){
    const side='LR'[s]
-   limb(side,s,p,['chest','upperArm','foreArm','hand'],[11,13,15],-1,(fore,hand)=>{
+   limb(side,s,p,['chest','upperArm','foreArm','hand'],[11,13,15],['upperArm','forearm'],-1,(fore,hand)=>{
     const wrist=p[15+s],index=p[19+s],pinky=p[17+s]
     const d=dir(wrist,index&&pinky?mid(index,pinky):index)??DOWN.clone().applyQuaternion(part[fore].quaternion)
     // Index is at +z of the hand, pinky at -z, so the palm normal gives the hinge.
     const z=index&&pinky?dir(pinky,index):null
     put(hand,at(fore,hand),aim(fore,d,z?d.clone().negate().cross(z):null))
    })
-   limb(side,s,p,['pelvis','thigh','shank','foot'],[23,25,27],1,(shank,foot)=>{
+   limb(side,s,p,['pelvis','thigh','shank','foot'],[23,25,27],['thigh','shin'],1,(shank,foot)=>{
     const q=part[shank].quaternion,from=p[29+s]??p[27+s],z=dir(from,p[31+s])
     let turn=q.clone()
     if(z){

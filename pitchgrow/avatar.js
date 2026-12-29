@@ -73,6 +73,8 @@ export function mannequin(body){
   const spine=shoulders.clone().sub(hips)
   torso.position.copy(hips)
   torso.scale.y=spine.length()
+  torso.scale.x=p[11].distanceTo(p[12])/.372
+  pelvis.scale.x=.173*p[23].distanceTo(p[24])/.224
   orient(torso,p[11].clone().sub(p[12]),spine)
   pelvis.position.copy(hips)
   orient(pelvis,p[23].clone().sub(p[24]),spine)
@@ -84,6 +86,17 @@ export function mannequin(body){
   else head.quaternion.copy(torso.quaternion)
   for(const update of segments)update(p)
  }
+}
+export function standing(){
+ const p=[]
+ p[0]=vector(0,.7,.1)
+ for(const s of [0,1]){
+  const sign=s?-1:1
+  for(const [i,x,y,z] of [[7,.08,.7,0],[11,.18,.49,0],[13,.32,.23,0],[15,.43,0,.04],[19,.47,-.09,.06],[23,.11,0,0],[25,.14,-.4,.01],[27,.17,-.8,0],[31,.2,-.86,.15]]){
+   p[i+s]=vector(sign*x,y,z)
+  }
+ }
+ return p
 }
 export function demo(){
  const p=[]
