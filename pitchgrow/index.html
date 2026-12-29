@@ -28,7 +28,7 @@ canvas{height:clamp(250px,calc(100svh - 410px),540px)}
 #panel:has(#demo:not([hidden])) canvas{height:clamp(290px,54svh,580px)}
 @media(min-width:760px){canvas{height:62svh}}
 @media(max-width:350px){h1{font-size:18px}body{padding:10px}}
-#hint{font-size:13px;background:#102032cb;border-radius:8px}#hint:not(:empty){padding:4px 8px}#demo{pointer-events:auto;z-index:1;top:5px;left:6px;background:#101827aa;padding:6px 10px}[hidden]{display:none!important}#events button{font-size:13px;padding:6px 3px;color:#b6f785}#pitch{font-size:16px}canvas{height:clamp(245px,calc(100svh - 510px),550px)}@media(min-width:760px){canvas{height:64svh}}</style>
+#hint{font-size:13px;background:#102032cb;border-radius:8px}#hint:not(:empty){padding:4px 8px}#demo{pointer-events:auto;z-index:1;top:5px;left:6px;background:#101827aa;padding:6px 10px}[hidden]{display:none!important}#events button{font-size:13px;padding:6px 3px;color:#b6f785}#pitch{font-size:16px}canvas{height:clamp(245px,calc(100svh - 510px),550px)}@media(min-width:760px){canvas{height:64svh}}#layers button[aria-pressed=true]{background:#bcfa83;color:#102121;font-weight:bold}#layers button[aria-pressed=true]::before{content:"✓ "}#legend{background:#091722bf;border-radius:7px;padding:2px 6px;bottom:6px}canvas{height:clamp(235px,calc(100svh - 553px),550px)}@media(min-width:760px){canvas{height:64svh}}</style>
 <header><b>Pitch<i>Grow</i></b><a href="compare.html">雙片比較與量角 ↗</a></header>
 <h1>自由視角重播</h1>
 <label>＋　匯入影片<input id="file" type="file" accept="video/*"></label>
@@ -38,13 +38,14 @@ canvas{height:clamp(250px,calc(100svh - 410px),540px)}
 <div id="panel">
 <div id="stage"><button id="demo">切換至站姿</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><span id="hint"></span><span id="legend">● 左側　<span style="color:#ffbb68">● 右側</span></span></div>
 <div>
+<nav id="layers" aria-label="顯示圖層"><button aria-pressed="true">人體</button><button aria-pressed="false">關節</button><button aria-pressed="false">連線</button></nav>
 <div id="transport" hidden><div class="row"><output></output><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
 <input id="time" type="range" min="0" max="0" value="0" aria-label="動作時間">
 <nav><button id="prev">上一格</button><button id="play">播放</button><button id="next">下一格</button></nav></div>
 <nav id="events" hidden><button>抬腿最高</button><button>前腳落地</button><button>最大外旋</button><button>放球</button></nav>
 <nav><button id="front">原視角</button><button id="side">側面</button><button id="rear">背面</button></nav>
 <nav><button id="out">縮小</button><button id="zoom">放大</button><button id="source" hidden>隱藏原片</button></nav>
-<small>單指拖曳旋轉，播放時也能切換視角。</small>
+<small>拖曳旋轉。動捕示範每小格 25 公分，綠箭頭指向本壘。個人影片格線僅供參考。</small>
 </div></div>
 <details><summary>Driveline 示範來源與使用限制</summary>
 <small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。取自 411 球直球的關節中心與 C3D 頭足標記。360 Hz 轉約 90 Hz，保留事件與末格，座標轉換、取整並以素體重現。手指與外形為示意。臂位依放球前臂投影角分組，非官方分類或兒童標準。最低三球來自同一人，沒有確認的下勾樣本。前腳落地採 fp_10。<br>

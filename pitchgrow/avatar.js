@@ -85,7 +85,7 @@ export function mannequin(body){
   segments.push(p=>m.position.copy(p[i]))
  }
  for(const s of [0,1]){
-  const accent=s?0xff9135:0x24b6ff
+  const accent=white
   joint(11+s,.052,accent)
   limb(11+s,13+s,[[-.43,0],[-.39,.048],[-.25,.061],[.04,.055],[.3,.043],[.415,.037],[.43,0]])
   joint(13+s,.041,accent)

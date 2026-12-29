@@ -15,13 +15,30 @@ sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
 import {mannequin,demo,standing} from './avatar.js'
-const paint=mannequin(body)
-const grid=new T.GridHelper(4,20,0x527184,0x395263)
-grid.material.transparent=true
-grid.material.opacity=.35
-grid.position.y=-.8
-body.add(grid)
+import {skeleton} from './skeleton.js'
+const figure=new T.Group()
+body.add(figure)
+const paint=mannequin(figure)
+const overlay=skeleton(body)
+const layers=[figure,overlay.dots,overlay.links]
+const controls=[...document.querySelectorAll('#layers button')]
+function applyLayers(){
+ layers.forEach((layer,i)=>layer.visible=controls[i].getAttribute('aria-pressed')==='true')
+ $('legend').hidden=!overlay.dots.visible
+ draw()
+}
+controls.forEach((button,i)=>button.onclick=()=>{
+ button.setAttribute('aria-pressed',String(!layers[i].visible))
+ if(controls.every(b=>b.getAttribute('aria-pressed')==='false')){
+  const defaults=i===0?[1,2]:[0]
+  defaults.forEach(j=>controls[j].setAttribute('aria-pressed','true'))
+ }
+ applyLayers()
+})
+import {createFloor} from './floor.js'
+const updateFloor=createFloor(body)
 let renderer
+applyLayers()
 function draw(){
  if(renderer&&canvas.clientWidth)renderer.render(scene,camera)
 }
@@ -44,7 +61,7 @@ function zoom(factor){
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['rear',Math.PI]]){
- $(id).onclick=()=>{body.rotation.set(.09,sample&&id==="side"?-angle:angle,0);draw()}
+ $(id).onclick=()=>{body.rotation.set(.27,sample&&id==="side"?-angle:angle,0);draw()}
 }
 let lastPointer
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);lastPointer=e}
@@ -61,7 +78,9 @@ function pose(points){
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
  paint(points)
- grid.position.y=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
+ overlay.update(points)
+ const floorY=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
+ updateFloor(points,floorY,!!sample)
  draw()
 }
 function setup(){
@@ -71,7 +90,7 @@ function setup(){
 }
 try{
  setup()
- body.rotation.set(.09,-.12,0)
+ body.rotation.set(.27,-.12,0)
  pose(retarget(demo()))
  let pitching=true
  $('demo').onclick=()=>{
@@ -219,7 +238,7 @@ $('file').onchange=async e=>{
     $('transport').hidden=false
     $('source').hidden=false
     $('demo').hidden=true
-    body.rotation.set(.13,0,0)
+    body.rotation.set(.27,0,0)
     camera.zoom=1
     resize()
     display(i)
@@ -281,7 +300,7 @@ async function loadPitch(){
   $('fit').textContent=''
   $('status').textContent='OBP '+sample.id+' · 投手 '+sample.user+' · '+sample.hand+'投 '+sample.speed+' mph · 臂角 '+sample.angle+'°'
   timeline.max=frames.length-1
-  body.rotation.set(.08,0,0)
+  body.rotation.set(.27,0,0)
   camera.zoom=1
   resize()
   display(0)
