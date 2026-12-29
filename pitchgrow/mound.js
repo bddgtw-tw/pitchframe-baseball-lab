@@ -4,12 +4,6 @@ export const WIDTH=2.1,LIP=.03
 const RUBBER={long:.61,deep:.152,high:.02}
 export const heightAt=({line:[a,b,c]},x)=>x<=b[0]?b[1]:b[1]+(c[1]-b[1])*(Math.min(x,c[0])-b[0])/(c[0]-b[0])
 export const groundLevel=mound=>mound.line[2][1]-LIP
-// What the camera must keep in view besides the pitcher: the rubber and the ground line. The ramp runs on past the
-// landing foot, and fitting all of it would make the pitcher small.
-export function moundCorners(mound){
- const low=groundLevel(mound)-.07,x=mound.rubber
- return [-1,1].flatMap(s=>[new T.Vector3(x-RUBBER.deep,mound.line[0][1],mound.middle+s*RUBBER.long/2),new T.Vector3(x+.8,low,mound.middle+s*.3)])
-}
 function turf(mound){
  const canvas=document.createElement('canvas'),x0=mound.line[0][0],long=mound.line[2][0]-x0
  canvas.width=1536
