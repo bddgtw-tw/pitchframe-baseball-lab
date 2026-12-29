@@ -26,6 +26,8 @@ import {measuredFigure,readFrames} from './measured.js?v=20261229h'
 import {createBall} from './ball.js?v=20261229h'
 import {createMarks} from './marks.js?v=20261229h'
 import {createPicker} from './picker.js?v=20261229h'
+import {createMotion,createCharts} from './motion.js?v=20261229h'
+import {createLayers} from './layers.js?v=20261229h'
 import {lesson,stepAt} from './lesson.js?v=20261229h'
 import {athleteFigure,loadAthlete,readAxes,GRIP} from './athlete/athlete.js?v=20261229h'
 import {twoTone,studio} from './athlete/look.js?v=20261229h'
@@ -36,20 +38,22 @@ const fetchAthlete=()=>arriving??=loadAthlete().catch(()=>{arriving=null})
 let teach
 const overlay=skeleton(body)
 const marks=createMarks(body,$('stage'))
-const layers=[figure,overlay.dots,overlay.links,ball.trail]
-const controls=[...document.querySelectorAll('#layers button')]
-function applyLayers(){
- layers.forEach((layer,i)=>layer.visible=controls[i].getAttribute('aria-pressed')==='true')
- $('legend').hidden=!overlay.dots.visible
+const motion=createMotion(body,$('stage')),charts=createCharts($('charts'),i=>step(i))
+let moving=null // centre of mass and speeds of the pitch shown
+const still=()=>!playing&&sample.events.indexOf(index)>0
+const layers=createLayers($('layers'),$('tune'),on=>{
+ figure.visible=on.body
+ overlay.dots.visible=on.dots
+ overlay.links.visible=on.links
+ ball.carried.visible=on.hand
+ ball.flown.visible=on.fly
+ $('legend').hidden=!on.dots
+ marks.group.visible=on.angle
+ $('stage').classList.toggle('plain',!on.angle)
+ motion.show(on)
+ charts.show(on)
+ if(on.mass||on.speed||on.order)fetchMotion()
  draw()
-}
-controls.forEach((button,i)=>button.onclick=()=>{
- button.setAttribute('aria-pressed',String(!layers[i].visible))
- if(controls.every(b=>b.getAttribute('aria-pressed')==='false')){
-  const defaults=i===0?[1,2]:[0]
-  defaults.forEach(j=>controls[j].setAttribute('aria-pressed','true'))
- }
- applyLayers()
 })
 import {groundLevel} from './mound.js?v=20261229h'
 import {createViews,subject} from './views.js?v=20261229h'
@@ -57,7 +61,6 @@ import {createFloor} from './floor.js?v=20261229h'
 const updateFloor=createFloor(body)
 const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
-applyLayers()
 function draw(){
  updateFloor.group.visible=body.rotation.x>-.01 // the ground must not hide a view from below
  if(!renderer||!canvas.clientWidth)return
@@ -67,7 +70,8 @@ function draw(){
  body.position.applyEuler(body.rotation).negate() // the camera travels with the pitcher
  body.updateMatrixWorld()
  lens.camera.updateMatrixWorld()
- marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
+ marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight,[[canvas.clientWidth-96,0,canvas.clientWidth,58],[0,0,180,42]])
+ motion.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
  renderer.render(scene,lens.camera)
 }
 // One size for the whole motion, so nothing leaves the picture or changes scale while it plays.
@@ -94,10 +98,19 @@ const angles=createViews($('views'),$('viewnote'),$('lenses'),(angle,focal)=>{
 let lastPointer
 const fingers=new Map() // two of them pinch
 const spread=()=>{const [a,b]=[...fingers.values()];return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
-canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);lastPointer=e}
-canvas.onpointerup=canvas.onpointercancel=e=>{fingers.delete(e.pointerId);lastPointer=[...fingers.values()][0]}
+let tap=null // a press that has not moved yet
+canvas.onpointerdown=e=>{tap=fingers.size?null:e;canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);lastPointer=e}
+canvas.onpointerup=canvas.onpointercancel=e=>{
+ if(e.type==='pointerup'&&tap&&sample&&!playing){
+  const chosen=motion.pick(e.offsetX,e.offsetY,index,lens.camera,canvas.clientWidth,canvas.clientHeight)
+  if(chosen!==null){motion.update(index,still());layers.set('joint',chosen)}
+ }
+ tap=null
+ fingers.delete(e.pointerId);lastPointer=[...fingers.values()][0]}
 canvas.onpointermove=e=>{
  if(!lastPointer||!fingers.has(e.pointerId))return
+ if(tap&&Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<6)return
+ tap=null
  if(fingers.size===2){
   const before=spread()
   fingers.set(e.pointerId,e)
@@ -163,7 +176,8 @@ function display(i){
  part=0
  pose(frame.points,frame)
  if(sample)showLesson()
- marks.show(sample&&!playing?steps.indexOf(index):-1,frame.points,sample)
+ if(sample){motion.update(index,still());charts.place(index)}
+ marks.show(sample&&!playing?sample.events.indexOf(index):-1,frames,sample)
  if(!playing)draw()
  if(frame.filled)$('hint').textContent='補格推估 · 請對照原片'
  else if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
@@ -229,6 +243,8 @@ $('play').onclick=()=>{
  if(resting||index===frames.length-1)display(0)
  resting=false
  mark(true)
+ motion.update(index,false)
+ marks.show(-1) // numbers only on a key moment that stands still
  // The recordings start and stop close to the pitch, so hold the first pose for a moment; the last one stays.
  let time=frames[index].time-(sample&&index===0?HOLD*Number($('speed').value):0)
  let last=performance.now()
@@ -280,7 +296,10 @@ $('file').onchange=async e=>{
  $('events').hidden=$('lesson').hidden=true
  $('pitch').innerHTML='<b>影片</b>'
  $('stage').removeAttribute('aria-busy')
- controls[3].hidden=true
+ layers.recorded(false)
+ moving=null
+ motion.clear()
+ charts.clear()
  marks.show(-1)
  ball.clear()
  $('facts').textContent=''
@@ -360,6 +379,22 @@ $('file').onchange=async e=>{
  }
 }
 
+// A small second file, only read when a layer needs it.
+async function fetchMotion(){
+ const pitch=sample
+ if(!pitch||moving===pitch.id)return
+ moving=pitch.id
+ try{
+  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229h')).json()
+  if(sample!==pitch)return
+  motion.load(frames,data,pitch,frames[0].mound)
+  charts.load(frames,data,pitch)
+  motion.update(index,still())
+  charts.place(index)
+  motion.show(layers.on)
+  draw()
+ }catch{if(moving===pitch.id)moving=null}
+}
 let samples=[],ranked=0,picker
 async function loadPitch(selected){
  job?.abort()
@@ -397,13 +432,17 @@ async function loadPitch(selected){
   $('status').textContent=''
   $('facts').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 放球後 '+sample.after.toFixed(2)+' 秒 · 量測 '+sample.rank+'/'+ranked
   $('slope').textContent='投手丘坡度 '+data.mound.slope.toFixed(1)+'°（實測）'
-  controls[3].hidden=false
+  moving=null
+  motion.load(frames,null,sample,data.mound)
+  charts.clear()
+  layers.recorded(true)
   timeline.max=frames.length-1
   shown=subject(frames,groundLevel(data.mound)-.05)
   angles.use('pitch')
   resize()
   resting=true
   display(sample.events[0])
+  layers.show()
  }catch(error){
   if(!signal.aborted){
    $('status').textContent='示範載入失敗，請重新選球或匯入影片。'
@@ -436,4 +475,5 @@ async function initSamples(){
 $('events').querySelectorAll('button').forEach((button,i)=>{
  button.onclick=()=>step(sample.events[i]??frames.length-1) // the finish is where the recording ends
 })
+layers.show()
 initSamples()

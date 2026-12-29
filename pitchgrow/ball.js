@@ -34,12 +34,11 @@ export function createBall(parent){
  }
  const carried=many(new T.CylinderGeometry(.008,.008,1,8),0xff9a4d,400),flown=many(new T.SphereGeometry(.016,12,8),0xffd9b8,160)
  parent.add(trail)
- trail.visible=false
  let times=[]
  let path,release,side,arrival,grip=GRIP
  const held=f=>grip.clone().applyQuaternion(side?f.facing.handR:f.facing.handL).add(f.points[15+side])
  return {
-  group,trail,
+  group,trail,carried,flown,
   load(frames,from,index,right,plate,speed,at=GRIP){
    grip=at // where this hand holds it
    side=right?1:0

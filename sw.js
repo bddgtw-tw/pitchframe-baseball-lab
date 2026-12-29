@@ -31,11 +31,13 @@ self.addEventListener('fetch', event => {
     event.respondWith((async () => {
       try {
         const fresh = await fetch(request);
-        const cache = await caches.open(CACHE);
-        cache.put('./index.html', fresh.clone());
+        // Keep a copy without waiting for it: right after an update the storage can still be busy, and the page must not
+        // wait for that. Each page keeps its own copy, so opening PitchGrow does not replace PitchFrame's.
+        const copy = fresh.clone();
+        event.waitUntil(caches.open(CACHE).then(cache => cache.put(request, copy)).catch(() => {}));
         return fresh;
       } catch (_) {
-        return (await caches.match('./index.html')) || Response.error();
+        return (await caches.match(request, { ignoreSearch: true })) || (await caches.match('./index.html')) || Response.error();
       }
     })());
     return;
