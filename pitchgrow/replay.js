@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -14,16 +14,16 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js'
-import {skeleton} from './skeleton.js'
+import {mannequin,demo,standing} from './avatar.js?v=20261229'
+import {skeleton} from './skeleton.js?v=20261229'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js'
-import {createBall} from './ball.js'
-import {lesson,stepAt} from './lesson.js'
+import {measuredFigure,readFrames} from './measured.js?v=20261229'
+import {createBall} from './ball.js?v=20261229'
+import {lesson,stepAt} from './lesson.js?v=20261229'
 const measured=measuredFigure(figure),ball=createBall(body)
 let teach
 const overlay=skeleton(body)
@@ -42,7 +42,7 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {createFloor} from './floor.js'
+import {createFloor} from './floor.js?v=20261229'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
@@ -320,7 +320,7 @@ async function loadPitch(){
  if(!selected)return
  $('status').textContent='載入 Driveline 動捕資料…'
  try{
-  const response=await fetch('./obp/'+selected.id+'.json',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229',{signal})
   const data=await response.json()
   if(signal.aborted)return
   setup()
@@ -352,7 +352,7 @@ async function loadPitch(){
 }
 async function initSamples(){
  try{
-  const list=await (await fetch('./obp/index.json')).json()
+  const list=await (await fetch('./obp/index.json?v=20261229')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
