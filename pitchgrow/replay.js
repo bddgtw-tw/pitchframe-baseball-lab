@@ -25,7 +25,7 @@ const paint=mannequin(wooden)
 import {measuredFigure,readFrames} from './measured.js?v=20261229i'
 import {createBall} from './ball.js?v=20261229i'
 import {createMarks} from './marks.js?v=20261229i'
-import {createPicker} from './picker.js?v=20261229i'
+import {createPicker,picture,slot} from './picker.js?v=20261229i'
 import {createMotion,createCharts} from './motion.js?v=20261229i'
 import {createLayers} from './layers.js?v=20261229i'
 import {lesson,stepAt} from './lesson.js?v=20261229i'
@@ -425,8 +425,8 @@ async function loadPitch(selected){
   $('source').hidden=video.hidden=true
   $('demo').hidden=true
   $('events').hidden=$('lesson').hidden=false
-  $('pitch').innerHTML=picker.face(sample)+'<b>'+sample.speed+'<small> mph</small></b><b>'+sample.angle+'°</b>'
-  $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投 '+sample.speed+' mph，臂角 '+sample.angle+'°')
+  $('pitch').innerHTML=picture(sample)+'<b>'+slot(sample)+'</b><b>'+sample.speed+'<small> mph</small></b>'
+  $('pitch').setAttribute('aria-label','選球，現在是'+sample.hand+'投，'+slot(sample)+'，'+sample.speed+' mph')
   $('pitchname').textContent='投手 '+sample.user
   $('progress').value=0
   $('fit').textContent=''
@@ -458,7 +458,7 @@ async function initSamples(){
  wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
  draw()
  try{
-  const list=await (await fetch('./obp/index.json?v=20261229i')).json()
+  const list=await (await fetch('./obp/picks.json?v=20261229i')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
