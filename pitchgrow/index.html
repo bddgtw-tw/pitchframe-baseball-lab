@@ -6,22 +6,44 @@
 <title>PitchGrow · 自由視角重播</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;max-width:960px;padding:14px;background:#091519;color:#effaf7;font:16px/1.55 system-ui}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}b{font:italic 900 24px Arial}i,a,output{color:#b5fa83}a{font-size:14px}h1{font-size:clamp(23px,4vw,34px);margin:18px 0 8px}button,select,label{font:inherit;background:#20343a;color:inherit;border:1px solid #395258;border-radius:12px;padding:10px;min-height:46px;cursor:pointer}button:active,label,#play{background:#bcfa83;color:#102121;font-weight:bold}label{display:block;text-align:center;margin:10px 0}label input{position:absolute;opacity:0;width:1px}label:focus-within{outline:2px solid white}#stage{position:relative;background:radial-gradient(ellipse at center,#22434a,#0c2027);border:1px solid #335459;border-radius:20px;overflow:hidden}canvas{display:block;touch-action:none;width:100%;height:clamp(265px,48dvh,620px)}video{position:absolute;left:10px;bottom:10px;width:22%;max-height:32%;border-radius:10px;pointer-events:none}#hint{position:absolute;top:10px;left:14px;color:#ffd88c;pointer-events:none}#legend{position:absolute;bottom:12px;right:14px;font-size:13px;color:#9fe3ff}small{color:#b6cdcf}nav>*{flex:1;padding:8px 5px;white-space:nowrap}nav{margin:10px 0}output{font:14px monospace}#time,progress{width:100%;accent-color:#bdff87}progress{height:6px}#time{margin:0;height:32px}#status{font-size:14px}.row{margin-top:10px}@media(min-width:760px){#panel:not([hidden]){display:grid;grid-template-columns:1fr 280px;gap:24px;align-items:center}canvas{height:65vh}}
-</style>
+
+body{background:#0c1019;padding:14px 16px;color:#edf2fb}
+header{padding:4px 0 14px;border-bottom:1px solid #242d40}
+header a{text-decoration:none;color:#bdc9df;font-size:13px}
+h1{font-size:22px;font-weight:650;letter-spacing:1px;display:inline-block;margin:18px 0}
+label{float:right;margin:13px 0;font-size:14px}
+label,#play{background:#bcfa75}
+#status{clear:both;font-size:13px;color:#bfc9db}
+progress{display:block;margin:7px 0;height:4px}
+progress[value="0"],progress[value="1"]{visibility:hidden}
+#stage{background:radial-gradient(ellipse at 50% 47%,#303f58,#161e2e 76%);border-color:#2c394c}
+#demo{position:absolute;top:13px;left:15px;font-size:13px;pointer-events:none;color:#bdd2ee}
+button,select{background:#1d2636;border:1px solid #303c52;font-size:14px;min-height:42px}
+button:active{background:#405371;color:white}
+nav{margin:7px 0}
+video{width:19%;max-height:24%}
+small{font-size:13px;color:#a0b1cc}
+#time{height:27px}
+canvas{height:clamp(250px,calc(100svh - 410px),540px)}
+#panel:has(#demo:not([hidden])) canvas{height:clamp(290px,54svh,580px)}
+@media(min-width:760px){canvas{height:62svh}}
+@media(max-width:350px){h1{font-size:18px}body{padding:10px}}
+#hint{font-size:13px;background:#102032cb;border-radius:8px}#hint:not(:empty){padding:4px 8px}#demo{pointer-events:auto;z-index:1;top:5px;left:6px;background:#101827aa;padding:6px 10px}</style>
 <header><b>Pitch<i>Grow</i></b><a href="compare.html">雙片比較與量角 ↗</a></header>
 <h1>自由視角重播</h1>
-<label>＋ 選擇或拍攝影片<input id="file" type="file" accept="video/*"></label>
-<div id="status">建議先試 3–5 秒、單人全身入鏡的短片。影片只在本機處理。</div>
+<label>＋　匯入影片<input id="file" type="file" accept="video/*"></label>
+<div id="status">建議使用 3–5 秒單人全身影片，僅在裝置上分析。</div>
 <progress id="progress" value="0" max="1"></progress>
-<div id="panel" hidden>
-<div id="stage"><canvas></canvas><video muted playsinline preload="auto"></video><span id="hint"></span><span id="legend">● 左側　<span style="color:#ffbb68">● 右側</span></span></div>
+<div id="panel">
+<div id="stage"><button id="demo">切換至投球姿勢</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><span id="hint"></span><span id="legend">● 左側　<span style="color:#ffbb68">● 右側</span></span></div>
 <div>
-<div class="row"><output></output><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
+<div id="transport" hidden><div class="row"><output></output><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
 <input id="time" type="range" min="0" max="0" value="0" aria-label="動作時間">
-<nav><button id="prev">上一格</button><button id="play">播放</button><button id="next">下一格</button></nav>
+<nav><button id="prev">上一格</button><button id="play">播放</button><button id="next">下一格</button></nav></div>
 <nav><button id="front">原視角</button><button id="side">側面</button><button id="rear">背面</button></nav>
-<nav><button id="out">縮小</button><button id="zoom">放大</button><button id="source">隱藏原片</button></nav>
-<small>拖曳旋轉。停格、慢放和重播都會保留視角。每格為取樣姿勢。</small>
+<nav><button id="out">縮小</button><button id="zoom">放大</button><button id="source" hidden>隱藏原片</button></nav>
+<small>單指拖曳旋轉，播放時也能切換視角。</small>
 </div></div>
-<p><small>單鏡頭推估 3D 骨架，以髖部為中心。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
+<p id="fit"></p><p><small>補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
 <script src="ai.js"></script><script type="module" src="replay.js"></script>
 </html>

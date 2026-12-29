@@ -1,5 +1,6 @@
+import {retarget,proportions,fitBody} from './rig.js'
 import * as T from './three.js'
-import {EDGES as edges,ESTIMATED,PoseTrack,person,tween} from './pose-filter.js'
+import {HIDDEN,PoseTrack,person,tween} from './pose-filter.js'
 import {readFrameTimes,planFrames} from './frame-times.js'
 import {openFrames} from './frame-reader.js'
 import {createDetector} from './pose-source.js'
@@ -15,22 +16,14 @@ scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
-// 推估的關節改用半透明材質，與實測區分
-function mesh(shape,color){
- const real=new T.MeshStandardMaterial({color})
- const guess=new T.MeshStandardMaterial({color,transparent:true,opacity:.35})
- const m=new T.Mesh(shape,real)
- m.visible=false
- m.guess=on=>{m.material=on?guess:real}
- body.add(m)
- return m
-}
-const ball=new T.SphereGeometry(.034),stick=new T.CylinderGeometry(.017,.023,1)
-const joints=[...new Set(edges.flat())].map(i=>[i,mesh(ball,i%2?0x53ceff:0xffad43)])
-const bones=edges.map(()=>mesh(stick,0xd7f7f0))
-const head=mesh(new T.SphereGeometry(.105),0xc9e1df)
-const nose=mesh(new T.SphereGeometry(.03),0xbbff80)
-const up=new T.Vector3(0,1,0),from=new T.Vector3(),to=new T.Vector3()
+const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
+import {mannequin,demo,standing} from './avatar.js'
+const paint=mannequin(body)
+const grid=new T.GridHelper(4,20,0x527184,0x395263)
+grid.material.transparent=true
+grid.material.opacity=.35
+grid.position.y=-.8
+body.add(grid)
 let renderer
 function draw(){
  if(renderer&&canvas.clientWidth)renderer.render(scene,camera)
@@ -38,7 +31,7 @@ function draw(){
 function resize(){
  if(!renderer||!canvas.clientWidth)return
  const ratio=canvas.clientWidth/canvas.clientHeight
- camera.right=Math.max(1.15,ratio*1.15)
+ camera.right=Math.max(1.02,ratio*1.02)
  camera.left=-camera.right
  camera.top=camera.right/ratio
  camera.bottom=-camera.top
@@ -93,14 +86,6 @@ function bind(){
  watcher.observe(canvas)
 }
 bind()
-function start3d(){
- if(renderer)return true
- try{
-  renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
-  return true
- }catch(error){console.error(error);renderer=null;return false}
-}
 function rebuild(){
  watcher.disconnect()
  pointers.clear()
@@ -110,40 +95,36 @@ function rebuild(){
  canvas.replaceWith(fresh)
  canvas=fresh
  bind()
- if(start3d()){resize();refresh()}
- else $('hint').textContent='此裝置的 3D 暫時無法使用，請重新整理頁面。'
+ try{setup();refresh()}
+ catch{$('hint').textContent='此裝置的 3D 暫時無法使用，請重新整理頁面。'}
 }
-function pose(frame){
- const points=frame?.points,state=frame?.state
+function pose(points){
  body.visible=!!points
- const hint=!points?'這一格無法辨識單人姿勢':frame.estimated?'推估畫面 · 依前後格補上':''
- if($('hint').textContent!==hint)$('hint').textContent=hint
+ $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
- for(const [i,m] of joints){
-  m.visible=!!state[i]
-  if(m.visible){m.position.fromArray(points,i*3);m.guess(state[i]===ESTIMATED)}
- }
- edges.forEach(([a,b],i)=>{
-  const m=bones[i]
-  m.visible=!!(state[a]&&state[b])
-  if(!m.visible)return
-  from.fromArray(points,a*3)
-  to.fromArray(points,b*3)
-  m.position.copy(from).lerp(to,.5)
-  to.sub(from)
-  m.scale.y=to.length()
-  m.quaternion.setFromUnitVectors(up,to.normalize())
-  m.guess(state[a]===ESTIMATED||state[b]===ESTIMATED)
- })
- head.visible=!!(state[7]&&state[8])
- if(head.visible){
-  head.position.fromArray(points,21).lerp(from.fromArray(points,24),.5)
-  head.guess(state[7]===ESTIMATED||state[8]===ESTIMATED)
- }
- nose.visible=!!state[0]
- if(nose.visible){nose.position.fromArray(points,0);nose.guess(state[0]===ESTIMATED)}
+ paint(points)
+ grid.position.y=-.94
  draw()
 }
+function setup(){
+ renderer??=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+ resize()
+}
+let pitching=false
+try{
+ setup()
+ body.rotation.set(.17,-.34,0)
+ pose(retarget(standing()))
+ $('demo').onclick=()=>{
+  pitching=!pitching
+  pose(retarget(pitching?demo():standing()))
+  $('demo').textContent=pitching?'切換至站姿':'切換至投球姿勢'
+ }
+}catch{
+ $('status').textContent='請開啟 WebGL 或使用雙片比較。'
+}
+let profile=proportions
 let track=new PoseTrack(),frames=track.frames,index=0,playing=false,clock=0,job,detector
 const timeline=$('time')
 function showTime(){
@@ -154,7 +135,16 @@ function select(i){
  timeline.value=index
  showTime()
 }
-function refresh(){if(frames[index])pose(frames[index])}
+const CORE=[11,12,13,14,15,16,23,24,25,26,27,28]
+const vectors=points=>Array.from({length:33},(_,i)=>new T.Vector3().fromArray(points,i*3))
+// 濾波後的姿勢套到人偶比例，並標示推估或低可信度
+function show(frame,moving=false){
+ if(!frame.points)return pose(null)
+ pose(retarget(vectors(frame.points),null,profile))
+ const unsure=CORE.some(j=>frame.state[j]===HIDDEN)
+ $('hint').textContent=moving?(unsure?'補間 · 部分關節可信度低':'補間推估'):frame.estimated?'補格推估 · 請對照原片':unsure?'部分關節可信度低，請對照原片':''
+}
+function refresh(){frames[index]?show(frames[index]):pose(retarget(pitching?demo():standing()))}
 // 連續拖曳時只保留最後一次跳轉，避免手機排隊解碼
 let wanted=null
 function seekSource(t){
@@ -177,7 +167,8 @@ function pause(){
  cancelAnimationFrame(clock)
  video.pause()
 }
-function step(i){pause();display(i)}
+let interacted=false
+function step(i){interacted=true;pause();display(i)}
 timeline.oninput=()=>step(+timeline.value)
 $('prev').onclick=()=>step(index-1)
 $('next').onclick=()=>step(index+1)
@@ -240,13 +231,14 @@ function play(){
   while(frames[i+1]?.time<=time)i++
   if(i!==index)select(i)
   if(i===frames.length-1&&!building){refresh();return pause()}
-  pose(tween(frames[i],frames[i+1],time,track.lengths.get(frames[i].part)))
+  const between=tween(frames[i],frames[i+1],time,track.lengths.get(frames[i].part))
+  show(between,between!==frames[i])
   if(!follow&&!video.hidden&&!video.seeking)seekSource(frames[i].target)
   clock=requestAnimationFrame(tick)
  }
  clock=requestAnimationFrame(tick)
 }
-$('play').onclick=()=>playing?pause():play()
+$('play').onclick=()=>{interacted=true;playing?step(index):play()}
 let building=false,serial=0
 class Stopped extends Error{}
 const visible=signal=>new Promise((resolve,reject)=>{
@@ -298,6 +290,9 @@ $('file').onchange=async e=>{
  track=new PoseTrack()
  frames=track.frames
  index=0
+ profile=proportions
+ $('fit').textContent=''
+ interacted=false
  building=true
  timeline.max=0
  $('progress').value=0
@@ -316,7 +311,7 @@ $('file').onchange=async e=>{
   const [info]=await Promise.all([readFrameTimes(file),wait(reader,'loadeddata',signal)])
   if(!Number.isFinite(reader.duration)||!reader.duration)throw Error('無法取得片長，請重新匯出影片。')
   if(!reader.videoWidth)throw Error('這台裝置無法解碼這段影片，請改用 H.264 MP4。')
-  if(!start3d())throw Error('此裝置無法顯示 3D。')
+  try{setup()}catch{throw Error('此裝置無法顯示 3D。')}
   const {list}=planFrames(info?.times,reader.duration)
   const scale=Math.min(1,960/Math.max(reader.videoWidth,reader.videoHeight))
   sample.width=Math.round(reader.videoWidth*scale)
@@ -356,19 +351,28 @@ $('file').onchange=async e=>{
     found=frames.findIndex(f=>f.points)+1
     if(found){
      $('panel').hidden=false
+     $('transport').hidden=false
+     $('source').hidden=false
+     $('demo').hidden=true
+     body.rotation.set(.13,0,0)
+     camera.zoom=1
      resize()
      display(found-1)
     }
    }else if(!playing&&index>=changed)refresh()
    $('progress').value=(i+1)/list.length
-   $('status').textContent='建模中 '+(i+1)+' / '+list.length+(found?' · 可先旋轉或播放':'')
+   $('status').textContent='建模中 '+(i+1)+' / '+list.length+(found?' · 預設比例預覽':'')
    if(found)showTime()
   }
   track.finish()
+  const fit=fitBody(frames.map(f=>({raw:f.raw&&f.points?vectors(f.points):null,visibility:f.raw?.vis})))
+  profile=fit.profile
+  $('fit').textContent=found?fit.summary:''
   building=false
   if(found&&!playing)refresh()
   const s=track.summary()
-  $('status').textContent=found?'已完成 · '+s.measured+' / '+s.total+' 格可辨識'+(s.estimated?'，另有 '+s.estimated+' 格推估':'')+(s.segments>1?'，中途換人或中斷 '+(s.segments-1)+' 次':'')+'。拖曳人體切換視角。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
+  $('status').textContent=found?'已完成 · '+s.measured+' / '+s.total+' 格可辨識'+(s.estimated?'，另有 '+s.estimated+' 格推估':'')+(s.segments>1?'，中途換人或中斷 '+(s.segments-1)+' 次':'')+'。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
+  if(found&&!interacted&&!playing)$('play').click()
  }catch(error){
   if(!signal.aborted)$('status').textContent=error.message+' 可改用雙片比較。'
  }finally{
