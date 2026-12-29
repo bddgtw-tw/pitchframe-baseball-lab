@@ -12,17 +12,13 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-function mesh(shape,color){
- const m=new T.Mesh(shape,new T.MeshStandardMaterial({color}))
- m.visible=false
- body.add(m)
- return m
-}
-const joints=new Map([...new Set(edges.flat())].map(i=>[i,mesh(new T.SphereGeometry(.034),i%2?0x53ceff:0xffad43)]))
-const bones=edges.map(()=>mesh(new T.CylinderGeometry(.017,.023,1),0xd7f7f0))
-const head=mesh(new T.SphereGeometry(.105),0xc9e1df)
-const nose=mesh(new T.SphereGeometry(.03),0xbbff80)
-const up=new T.Vector3(0,1,0)
+import {mannequin,demo} from './avatar.js'
+const paint=mannequin(body)
+const grid=new T.GridHelper(4,20,0x527184,0x395263)
+grid.material.transparent=true
+grid.material.opacity=.35
+grid.position.y=-.8
+body.add(grid)
 let renderer
 function draw(){
  if(renderer&&canvas.clientWidth)renderer.render(scene,camera)
@@ -30,7 +26,7 @@ function draw(){
 function resize(){
  if(!renderer||!canvas.clientWidth)return
  const ratio=canvas.clientWidth/canvas.clientHeight
- camera.right=Math.max(1.15,ratio*1.15)
+ camera.right=Math.max(1.02,ratio*1.02)
  camera.left=-camera.right
  camera.top=camera.right/ratio
  camera.bottom=-camera.top
@@ -62,24 +58,21 @@ function pose(points){
  body.visible=!!points
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
- for(const [i,m] of joints){
-  m.visible=!!points[i]
-  if(m.visible)m.position.copy(points[i])
- }
- edges.forEach(([a,b],i)=>{
-  const m=bones[i]
-  m.visible=!!(points[a]&&points[b])
-  if(!m.visible)return
-  const delta=points[b].clone().sub(points[a])
-  m.position.copy(points[a]).lerp(points[b],.5)
-  m.scale.y=delta.length()
-  m.quaternion.setFromUnitVectors(up,delta.normalize())
- })
- head.visible=!!(points[7]&&points[8])
- if(head.visible)head.position.copy(points[7]).lerp(points[8],.5)
- nose.visible=!!points[0]
- if(nose.visible)nose.position.copy(points[0])
+ paint(points)
+ grid.position.y=-.94
  draw()
+}
+function setup(){
+ renderer??=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+ resize()
+}
+try{
+ setup()
+ body.rotation.set(.17,-.34,0)
+ pose(demo())
+}catch{
+ $('status').textContent='請開啟 WebGL 或使用雙片比較。'
 }
 let frames=[],index=0,playing=false,clock=0,job,model
 const timeline=$('time')
@@ -167,8 +160,7 @@ $('file').onchange=async e=>{
  try{
   await wait(reader,'loadeddata',signal)
   if(!Number.isFinite(reader.duration)||!reader.duration)throw Error('無法取得片長，請重新匯出影片。')
-  renderer??=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
-  renderer.setPixelRatio(Math.min(2,devicePixelRatio))
+  setup()
   model??=initialize().catch(()=>{model=null;throw Error('模型載入失敗，請確認連線並重試。')})
   const detector=await model
   const count=Math.min(3600,Math.max(2,Math.ceil(reader.duration*24)))
@@ -190,6 +182,11 @@ $('file').onchange=async e=>{
    timeline.max=i
    if(valid&&++found===1){
     $('panel').hidden=false
+    $('transport').hidden=false
+    $('source').hidden=false
+    $('demo').hidden=true
+    body.rotation.set(.13,0,0)
+    camera.zoom=1
     resize()
     display(i)
    }
