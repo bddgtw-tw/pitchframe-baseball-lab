@@ -193,22 +193,28 @@ add('toeL',(-.066,SO-.004,.09),(.07,-.01,.225),lambda p:join(both(shoe(p),-(toe(
 import igl
 from pathlib import Path
 HANDS=np.load(Path(__file__).parent/'hands.npz') # v,t: open hand; w: share of the palm and of the three bones of each finger; j: finger joints
-# Bends in radians: knuckle, middle joint, tip joint, spread; for the thumb: across, middle, tip, roll. No finger is measured.
-# `grip`: a four-seam grip, solved so that the pads of thumb, index and middle finger lie on a ball of 36.6 mm at (-.012,.146,.05).
-# `tip`: the ball leaves the pads of index and middle finger at (-.012,.178,.062). `snap`: the fingers follow through. `loose`: at rest.
-BENDS=dict(grip=[[.363,.313,-.03,-.636],[-.2,.279,.752,.265],[-.195,.681,.612,-.202],[-.174,.583,1.1,-.3],[.85,1.15,.7,-.03]],
-    tip=[[.33,.1,-.03,-.45],[-.2,0,.29,.22],[-.2,.12,.61,-.15],[0,.45,.7,-.2],[.6,.9,.6,-.03]],
-    snap=[[.3,.25,.15,-.3],[.5,.42,.3,.06],[.55,.5,.32,-.02],[.6,.6,.4,-.06],[.68,.72,.45,-.05]],
-    loose=[[.12,.14,.1,-.05],[.16,.26,.18,.03],[.22,.34,.22,0],[.28,.42,.27,-.02],[.34,.48,.3,-.03]])
-HELD=dict(grip=np.array((-.012,.146,.05)),tip=np.array((-.012,.178,.062))) # ball centre, as in pitchgrow/release.js
+# Bends in radians: knuckle, middle joint, tip joint, spread, and a lean that brings a curled finger in toward the thumb;
+# for the thumb: across, middle, tip, roll, lift. No finger is measured.
+# `grip`: a four-seam grip as in photographs of one: pads of index and middle finger close together on top of a ball of 36.6 mm at
+# (-.012,.15,.057), thumb under it, ring and little finger curled in at its side. `tip`: the ball leaves the pads of index and middle
+# finger at (-.012,.182,.068), the other two stay curled. `snap`: the two fingers follow through. `loose`: at rest, half closed.
+BENDS=dict(grip=[[-.71,.64,-.1,-1.696,-.646],[-.3,.494,.268,.211],[-.222,.595,.549,-.219],[.175,1.811,.948,.4,.9],[.498,1.392,.834,.4,.9]],
+    tip=[[-.71,.384,-.05,-1.546,-.496],[-.288,.166,.306,.219],[-.3,.386,.266,-.183],[.175,1.811,.948,.4,.9],[.498,1.392,.834,.4,.9]],
+    snap=[[-.71,.64,.2,-1.546,-.646],[.6,.55,.35,.02,-.12],[.68,.6,.38,-.02,.08],[.175,1.811,.948,.4,.9],[.498,1.392,.834,.4,.9]],
+    loose=[[-.25,.3,.1,-.6,-.2],[.3,.45,.28,.06],[.38,.52,.32,-.04],[.5,.68,.42,-.05,.15],[.6,.78,.46,-.05,.25]])
+HELD=dict(grip=np.array((-.012,.15,.057)),tip=np.array((-.012,.182,.068))) # ball centre, as in pitchgrow/release.js
 def turn(k,a):
     m=np.eye(3);i,j=[(1,2),(2,0),(0,1)][k];m[i,i]=m[j,j]=np.cos(a);m[i,j]=-np.sin(a);m[j,i]=np.sin(a);return m
+THUMB=np.array((.04803,.59799,-.80006)) # the thumb's last two joints fold about this line
+def about(n,a):
+    k=np.array([[0,-n[2],n[1]],[n[2],0,-n[0]],[-n[1],n[0],0]]);return np.eye(3)+np.sin(a)*k+(1-np.cos(a))*k@k
 def bones(key): # turn and shift of the palm and of the 15 finger bones
     out=[(np.eye(3),np.zeros(3))]
-    for f,(a,b,c,o) in enumerate(BENDS[key]):
-        j=HANDS['j'][f].astype(float);q=turn(2,-o) if f else turn(1,-o)@turn(2,-a);at=j[0]
+    for f,bend_ in enumerate(BENDS[key]):
+        a,b,c,o,l=(*bend_,0)[:5]
+        j=HANDS['j'][f].astype(float);q=turn(2,-o)@turn(1,-l) if f else turn(1,-o)@turn(2,-a)@turn(0,l);at=j[0]
         for k,fold in enumerate((a if f else 0,b,c)):
-            q=q@turn(0,fold);out.append((q,at-q@j[k]));at=at+q@(j[k+1]-j[k])
+            q=q@(turn(0,fold) if f else about(THUMB,fold));out.append((q,at-q@j[k]));at=at+q@(j[k+1]-j[k])
     return np.array([m for m,_ in out]),np.array([d for _,d in out])
 def bent(v,w,key):
     m,d=bones(key);return np.einsum('ni,ijk,nk->nj',w,m,v)+w@d

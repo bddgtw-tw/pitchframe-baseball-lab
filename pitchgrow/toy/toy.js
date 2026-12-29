@@ -1,6 +1,6 @@
 // An articulated drawing figure: rigid parts with their pivots on the measured joint centres and their measured facings.
 import * as T from '../three.js'
-import {fingers} from '../release.js?v=20261229r'
+import {fingers} from '../release.js?v=20261229s'
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),{clamp,lerp}=T.MathUtils
 // The pitcher the parts were modelled on.
 const REST={shoulder:.14,hip:.144,upper:.353,fore:.252,thigh:.457,shank:.477,bulk:Math.sqrt(85.73/1.854),head:.148,tall:1.854,sole:.087,foot:.283}
@@ -15,7 +15,7 @@ export function readAxes({axis}){
   return sum.map(v=>V(...v).normalize())
  })
 }
-export async function loadToy(url=new URL('./toy.bin?v=20261229r',import.meta.url)){
+export async function loadToy(url=new URL('./toy.bin?v=20261229s',import.meta.url)){
  const answer=await fetch(url)
  if(!answer.ok)throw Error('figure '+answer.status)
  return unpack(await answer.arrayBuffer())

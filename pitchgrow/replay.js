@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229r'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229s'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,8 +6,8 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {finish,when,REST} from './pace.js?v=20261229r'
-import {createLens} from './lens.js?v=20261229r'
+import {finish,when,REST} from './pace.js?v=20261229s'
+import {createLens} from './lens.js?v=20261229s'
 const lens=createLens()
 const body=new T.Group()
 const sky=new T.HemisphereLight(0xffffff,0x648392,2)
@@ -16,24 +16,24 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229r'
-import {skeleton} from './skeleton.js?v=20261229r'
+import {mannequin,demo,standing} from './avatar.js?v=20261229s'
+import {skeleton} from './skeleton.js?v=20261229s'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229r'
-import {createBall} from './ball.js?v=20261229r'
-import {place} from './release.js?v=20261229r'
-import {createCloseup} from './closeup.js?v=20261229r'
-import {createMarks} from './marks.js?v=20261229r'
-import {createPicker,picture,slot} from './picker.js?v=20261229r'
-import {createMotion,createCharts} from './motion.js?v=20261229r'
-import {createLayers} from './layers.js?v=20261229r'
-import {lesson,stepAt} from './lesson.js?v=20261229r'
-import {toyFigure,loadToy,readAxes} from './toy/toy.js?v=20261229r'
-import {plastic,studio} from './toy/look.js?v=20261229r'
+import {BALL,measuredFigure,readFrames} from './measured.js?v=20261229s'
+import {createBall} from './ball.js?v=20261229s'
+import {place} from './release.js?v=20261229s'
+import {createCloseup} from './closeup.js?v=20261229s'
+import {createMarks} from './marks.js?v=20261229s'
+import {createPicker,picture,slot} from './picker.js?v=20261229s'
+import {createMotion,createCharts} from './motion.js?v=20261229s'
+import {createLayers} from './layers.js?v=20261229s'
+import {lesson,stepAt} from './lesson.js?v=20261229s'
+import {toyFigure,loadToy,readAxes} from './toy/toy.js?v=20261229s'
+import {plastic,studio} from './toy/look.js?v=20261229s'
 const measured=measuredFigure(figure),ball=createBall(body)
 let toy,arriving
 // Always on screen, so a screenshot keeps it: what the replay is and is not.
@@ -63,12 +63,19 @@ const layers=createLayers($('layers'),$('tune'),on=>{
  if(on.mass||on.speed||on.order)fetchMotion()
  draw()
 })
-import {groundLevel} from './mound.js?v=20261229r'
-import {createViews,subject} from './views.js?v=20261229r'
-import {createFloor} from './floor.js?v=20261229r'
+import {groundLevel} from './mound.js?v=20261229s'
+import {createViews,subject} from './views.js?v=20261229s'
+import {createFloor} from './floor.js?v=20261229s'
 const updateFloor=createFloor(body)
 const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
+// Zoomed in this far the ball is easy to see: no rim round it then, and no line over the grip.
+const A=new T.Vector3(),B=new T.Vector3()
+function large(){
+ A.setFromMatrixPosition(ball.group.children[0].matrixWorld)
+ B.setFromMatrixColumn(lens.camera.matrixWorld,1).multiplyScalar(BALL*2).add(A)
+ return (B.project(lens.camera).y-A.project(lens.camera).y)/2*canvas.clientHeight>32
+}
 function draw(){
  updateFloor.group.visible=body.rotation.x>-.01 // the ground must not hide a view from below
  if(!renderer||!canvas.clientWidth)return
@@ -81,6 +88,9 @@ function draw(){
  const near=posed&&closeup.place(posed.time,!playing)
  marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight,[[canvas.clientWidth-96,0,canvas.clientWidth,58],[0,0,180,42],[0,canvas.clientHeight-26,320,canvas.clientHeight],...(near?[near]:[])])
  motion.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
+ const big=large()
+ motion.close(big)
+ ball.rim.visible=!big
  renderer.render(scene,lens.camera)
  if(near)closeup.render(renderer,scene,posed.points,near,canvas.clientHeight,[marks.group,motion.mass,motion.joint,ball.trail,ball.rim,updateFloor.group])
 }
@@ -445,7 +455,7 @@ async function fetchMotion(){
  if(!pitch||moving===pitch.id)return
  moving=pitch.id
  try{
-  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229r')).json()
+  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229s')).json()
   if(sample!==pitch)return
   motion.load(frames,data,pitch,frames[0].mound)
   charts.load(frames,data,pitch)
@@ -465,7 +475,7 @@ async function loadPitch(selected){
  $('status').textContent=''
  try{
   const waiting=fetchToy()
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229r',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229s',{signal})
   const data=await response.json()
   const asset=await waiting
   if(signal.aborted)return
@@ -519,7 +529,7 @@ async function initSamples(){
  wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
  draw()
  try{
-  const list=await (await fetch('./obp/picks.json?v=20261229r')).json()
+  const list=await (await fetch('./obp/picks.json?v=20261229s')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)
