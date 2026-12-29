@@ -1,5 +1,6 @@
 import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js'
 import * as T from './three.js'
+let sample=null
 const $=id=>document.getElementById(id)
 window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
@@ -27,7 +28,7 @@ function draw(){
 function resize(){
  if(!renderer||!canvas.clientWidth)return
  const ratio=canvas.clientWidth/canvas.clientHeight
- camera.right=Math.max(1.02,ratio*1.02)
+ camera.right=Math.max(sample?1.73:1.02,ratio*(sample?1.19:1.02))
  camera.left=-camera.right
  camera.top=camera.right/ratio
  camera.bottom=-camera.top
@@ -43,7 +44,7 @@ function zoom(factor){
 $('zoom').onclick=()=>zoom(1.2)
 $('out').onclick=()=>zoom(1/1.2)
 for(const [id,angle] of [['front',0],['side',Math.PI/2],['rear',Math.PI]]){
- $(id).onclick=()=>{body.rotation.set(.09,angle,0);draw()}
+ $(id).onclick=()=>{body.rotation.set(.09,sample&&id==="side"?-angle:angle,0);draw()}
 }
 let lastPointer
 canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);lastPointer=e}
@@ -60,7 +61,7 @@ function pose(points){
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
  paint(points)
- grid.position.y=$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
+ grid.position.y=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
  draw()
 }
 function setup(){
@@ -128,9 +129,13 @@ $('play').onclick=()=>{
   let i=index
   while(frames[i+1]?.time<=time)i++
   if(i!==index)display(i)
-  if(i===frames.length-1)return pause()
-  const a=frames[i],b=frames[i+1]
-  if(a.points&&b.points&&b.time-a.time<=.13&&time>a.time){
+  if(i===frames.length-1){
+   if(!sample)return pause()
+   time=0
+   display(0)
+  }
+  const a=frames[index],b=frames[index+1]
+  if(!sample&&a.points&&b.points&&b.time-a.time<=.13&&time>a.time){
    pose(between(a.points,b.points,(time-a.time)/(b.time-a.time),profile))
    $('hint').textContent=a.uncertain||b.uncertain?'補間 · 部分關節可信度低':'補間推估'
   }
@@ -162,6 +167,12 @@ $('file').onchange=async e=>{
  job=new AbortController()
  const {signal}=job
  pause()
+ sample=null
+ $('front').textContent='原視角'
+ $('side').textContent='側面'
+ $('rear').textContent='背面'
+ picker.value=''
+ $('events').hidden=true
  profile=proportions
  $('fit').textContent=''
  frames=[]
@@ -236,3 +247,68 @@ $('file').onchange=async e=>{
   reader.load()
  }
 }
+
+const picker=$('pitch')
+let samples=[]
+async function loadPitch(){
+ job?.abort()
+ job=new AbortController()
+ const {signal}=job
+ pause()
+ const selected=samples.find(item=>item.id===picker.value)
+ if(!selected)return
+ $('status').textContent='載入 Driveline 動捕資料…'
+ try{
+  const response=await fetch('./obp/'+selected.id+'.json',{signal})
+  const {ticks,keys,xyz}=await response.json()
+  if(signal.aborted)return
+  setup()
+  sample=selected
+  $('front').textContent='側視'
+  $('side').textContent='捕手'
+  $('rear').textContent='反側'
+  frames=ticks.map((tick,i)=>{
+   const points=[]
+   keys.forEach((key,j)=>points[key]=new T.Vector3(...xyz[i][j]).multiplyScalar(.001))
+   return {points,time:tick/360}
+  })
+  $('panel').hidden=false
+  $('transport').hidden=false
+  $('source').hidden=video.hidden=true
+  $('demo').hidden=true
+  $('events').hidden=false
+  $('progress').value=0
+  $('fit').textContent=''
+  $('status').textContent='OBP '+sample.id+' · 投手 '+sample.user+' · '+sample.hand+'投 '+sample.speed+' mph · 臂角 '+sample.angle+'°'
+  timeline.max=frames.length-1
+  body.rotation.set(.08,0,0)
+  camera.zoom=1
+  resize()
+  display(0)
+  $('play').click()
+ }catch(error){
+  if(!signal.aborted)$('status').textContent='示範載入失敗，請重新選球或匯入影片。'
+ }
+}
+async function initSamples(){
+ try{
+  samples=await (await fetch('./obp/index.json')).json()
+  const groups=['一般高臂位','3/4','側投近似','最低臂位（未確認下勾）']
+  groups.forEach((name,i)=>{
+   const group=document.createElement('optgroup')
+   group.label=name
+   for(const item of samples.slice(i*3,i*3+3)){
+    group.append(new Option(name+' · '+item.hand+'投 '+item.angle+'°',item.id))
+   }
+   picker.append(group)
+  })
+  picker.onchange=loadPitch
+  if(!job){picker.value=samples[0].id;loadPitch()}
+ }catch{
+  if(!job)$('status').textContent='無法讀取示範清單，仍可匯入影片。'
+ }
+}
+$('events').querySelectorAll('button').forEach((button,i)=>{
+ button.onclick=()=>step(sample.events[i])
+})
+initSamples()
