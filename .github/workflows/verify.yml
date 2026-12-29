@@ -24,3 +24,6 @@ jobs:
         run: node scripts/verify.mjs
       - name: Test pitching event detection
         run: node tests/events.test.cjs
+
+      - name: Test 3D mannequin rig
+        run: node --test tests/mannequin.test.mjs
