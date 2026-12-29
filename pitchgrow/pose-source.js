@@ -19,7 +19,7 @@ export function createDetector({mode='VIDEO',people=1,fallback}={}){
  async function start(){
   if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'&&typeof createImageBitmap!=='undefined'){
    try{
-    worker=new Worker(new URL('pose-worker.js',import.meta.url))
+    worker=new Worker(new URL('pose-worker.js?v=20261229b',import.meta.url))
     worker.onmessage=({data})=>{
      const w=waiting.get(data.id)
      data.error?w?.reject(Error(data.error)):w?.resolve(data)

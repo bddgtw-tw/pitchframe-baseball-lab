@@ -3,19 +3,19 @@ const vector=(x,y,z)=>new T.Vector3(x,y,z)
 const up=vector(0,1,0)
 const white=0xe2ebf8,dark=0x475775
 const midpoint=(a,b)=>a.clone().lerp(b,.5)
-function shape(parent,geometry,color){
+export function shape(parent,geometry,color){
  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:.7}))
  parent.add(mesh)
  return mesh
 }
-function oval(parent,color,x,y,z,w,h,d){
+export function oval(parent,color,x,y,z,w,h,d){
  const part=shape(parent,new T.SphereGeometry(1,24,16),color)
  part.position.set(x,y,z)
  part.scale.set(w,h,d)
  return part
 }
 // Smooth radius curves, with Y running along each anatomical segment.
-function sculpt(parent,color,profile,depth=1){
+export function sculpt(parent,color,profile,depth=1){
  const curve=new T.SplineCurve(profile.map(([y,r])=>new T.Vector2(r,y)))
  const m=shape(parent,new T.LatheGeometry(curve.getPoints(40),24),color)
  m.scale.z=depth
@@ -55,13 +55,13 @@ function foot(){
  arch.rotation.x=.34
  return group
 }
-function align(mesh,a,b){
+export function align(mesh,a,b){
  const delta=b.clone().sub(a)
  mesh.position.copy(midpoint(a,b))
  mesh.scale.y=delta.length()
  mesh.quaternion.setFromUnitVectors(up,delta.normalize())
 }
-function orient(mesh,across,vertical){
+export function orient(mesh,across,vertical){
  const y=vertical.clone().normalize()
  const z=across.clone().cross(y).normalize()
  if(z.lengthSq()<.5)return

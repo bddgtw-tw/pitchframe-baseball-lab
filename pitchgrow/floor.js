@@ -64,14 +64,20 @@ export function createFloor(parent){
   parent.add(shadow)
   return shadow
  })
- return (points,height,obp)=>{
-  floor.position.y=height
+ // OBP was thrown off a mound: ground is [rear x, rear y, lead x, lead y] under the two planted feet.
+ return (points,height,obp,ground)=>{
+  const slope=ground?(ground[3]-ground[1])/(ground[2]-ground[0]):0
+  const level=x=>ground?ground[1]+slope*(x-ground[0]):height
+  floor.position.y=level(0)
+  floor.rotation.set(-Math.PI/2,0,0).order='ZYX'
+  floor.rotation.z=Math.atan(slope)
   floor.material.map=mats[Number(obp)]
   shadows.forEach((shadow,i)=>{
    const ankle=points[27+i],toe=points[31+i]
-   const gap=Math.max(0,ankle.y-height-.09)
    shadow.position.copy(ankle).lerp(toe,.4)
-   shadow.position.y=height+.004
+   const under=level(shadow.position.x)
+   const gap=Math.max(0,ankle.y-under-.09)
+   shadow.position.y=under+.004
    shadow.rotation.set(-Math.PI/2,0,Math.atan2(ankle.z-toe.z,toe.x-ankle.x),'YXZ')
    shadow.scale.set(.27+gap*.13,.145+gap*.1,1)
    shadow.material.uniforms.strength.value=.92/(1+gap*8)

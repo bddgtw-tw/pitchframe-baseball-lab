@@ -29,6 +29,7 @@ canvas{height:clamp(250px,calc(100svh - 410px),540px)}
 @media(min-width:760px){canvas{height:62svh}}
 @media(max-width:350px){h1{font-size:18px}body{padding:10px}}
 #hint{font-size:13px;background:#102032cb;border-radius:8px}#hint:not(:empty){padding:4px 8px}#demo{pointer-events:auto;z-index:1;top:5px;left:6px;background:#101827aa;padding:6px 10px}[hidden]{display:none!important}#events button{font-size:13px;padding:6px 3px;color:#b6f785}#pitch{font-size:16px}canvas{height:clamp(245px,calc(100svh - 510px),550px)}@media(min-width:760px){canvas{height:64svh}}#layers button[aria-pressed=true]{background:#bcfa83;color:#102121;font-weight:bold}#layers button[aria-pressed=true]::before{content:"✓ "}#legend{background:#091722bf;border-radius:7px;padding:2px 6px;bottom:6px}canvas{height:clamp(235px,calc(100svh - 553px),550px)}@media(min-width:760px){canvas{height:64svh}}#prev,#next{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#events button[aria-current=true]{background:#bcfa83;color:#102121;font-weight:bold}#lesson{background:#141c2b;border:1px solid #2c394c;border-radius:12px;padding:10px 13px;margin:7px 0;min-height:158px}#lesson strong{color:#b6f785;font-size:16px}#lesson p{margin:3px 0 7px;font-size:15px}#lesson dl{display:flex;gap:8px;margin:0}#lesson dl div{flex:1}#lesson dt{font-size:12px;color:#a0b1cc}#lesson dd{margin:0;font-size:16px;font-weight:650;white-space:nowrap}#lesson small{font-size:12px;display:block;line-height:1.4}#lesson>small{margin-top:6px}
 </style>
 <header><b>Pitch<i>Grow</i></b><a href="compare.html">雙片比較與量角 ↗</a></header>
 <h1>自由視角重播</h1>
@@ -39,18 +40,21 @@ canvas{height:clamp(250px,calc(100svh - 410px),540px)}
 <div id="panel">
 <div id="stage"><button id="demo">切換至站姿</button><canvas></canvas><video hidden muted playsinline preload="auto"></video><span id="hint"></span><span id="legend">● 左側　<span style="color:#ffbb68">● 右側</span></span></div>
 <div>
+<nav id="events" hidden><button>抬腿最高</button><button>前腳落地</button><button>最大外旋</button><button>放球</button></nav>
+<section id="lesson" aria-live="polite" hidden></section>
 <nav id="layers" aria-label="顯示圖層"><button aria-pressed="true">人體</button><button aria-pressed="false">關節</button><button aria-pressed="false">連線</button></nav>
 <div id="transport" hidden><div class="row"><output></output><select id="speed" aria-label="速度"><option value=".1">0.1×</option><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
 <input id="time" type="range" min="0" max="0" value="0" aria-label="動作時間">
 <nav><button id="prev">上一格</button><button id="play">播放</button><button id="next">下一格</button></nav><small>長按上一格或下一格可連續逐格播放，放開即停。</small></div>
-<nav id="events" hidden><button>抬腿最高</button><button>前腳落地</button><button>最大外旋</button><button>放球</button></nav>
 <nav><button id="front">原視角</button><button id="side">側面</button><button id="rear">背面</button></nav>
 <nav><button id="out">縮小</button><button id="zoom">放大</button><button id="source" hidden>隱藏原片</button></nav>
 <small>拖曳旋轉。動捕示範每小格 25 公分，綠箭頭指向本壘。個人影片格線僅供參考。</small>
 </div></div>
 <details><summary>Driveline 示範來源與使用限制</summary>
-<small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。取自 411 球直球的關節中心與 C3D 頭足標記。360 Hz 轉約 90 Hz，保留事件與末格，座標轉換、取整並以素體重現。手指與外形為示意。臂位依放球前臂投影角分組，非官方分類或兒童標準。最低三球來自同一人，沒有確認的下勾樣本。前腳落地採 fp_10。<br>
+<small>Driveline Baseball R&amp;D · <a href="https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1">OpenBiomechanics Project v1</a>。從 411 球直球中，先排除事件或力板資料不全的球，再依骨長、標記點與手肘關節的穩定程度排名，每個臂位取前幾名，不重複投手，且左右投都有。「學習示範」是排名前四分之一裡，動作數字最接近資料中段的一球。臂角 14.2° 那球名次較後，因為是資料中最低的臂位而保留。<br>
+實測：關節位置，頭、胸、骨盆、手掌、腳掌的方向，關節寬度，以及四個時間點。推估：肌肉粗細、手指握法、棒球位置與飛行路線。資料裡沒有球。前腳落地是前腳承受 10% 體重的瞬間。<br>
+投手為 18 到 28 歲，數字是他們的實際動作，不是兒童的標準，也不是評分。<br>
 動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small></details>
 <p id="fit"></p><p><small>個人影片：補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
-<script src="ai.js"></script><script type="module" src="replay.js?v=pose1"></script>
+<script src="ai.js"></script><script type="module" src="replay.js?v=20261229b"></script>
 </html>

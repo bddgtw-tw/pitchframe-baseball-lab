@@ -1,9 +1,9 @@
-import {retarget,proportions,fitBody} from './rig.js'
+import {retarget,proportions,fitBody} from './rig.js?v=20261229'
 import * as T from './three.js'
-import {HIDDEN,PoseTrack,person,tween} from './pose-filter.js'
-import {readFrameTimes,planFrames} from './frame-times.js'
-import {openFrames} from './frame-reader.js'
-import {createDetector} from './pose-source.js'
+import {HIDDEN,PoseTrack,person,tween} from './pose-filter.js?v=20261229b'
+import {readFrameTimes,planFrames} from './frame-times.js?v=20261229b'
+import {openFrames} from './frame-reader.js?v=20261229b'
+import {createDetector} from './pose-source.js?v=20261229b'
 let sample=null
 const $=id=>document.getElementById(id)
 window.asset=name=>new URL(name,location.href).href
@@ -17,11 +17,18 @@ scene.add(body,new T.HemisphereLight(0xffffff,0x648392,2))
 const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
-import {mannequin,demo,standing} from './avatar.js'
-import {skeleton} from './skeleton.js'
+import {mannequin,demo,standing} from './avatar.js?v=20261229'
+import {skeleton} from './skeleton.js?v=20261229'
 const figure=new T.Group()
 body.add(figure)
-const paint=mannequin(figure)
+const wooden=new T.Group()
+figure.add(wooden)
+const paint=mannequin(wooden)
+import {measuredFigure,readFrames} from './measured.js?v=20261229'
+import {createBall} from './ball.js?v=20261229'
+import {lesson,stepAt} from './lesson.js?v=20261229'
+const measured=measuredFigure(figure),ball=createBall(body)
+let teach
 const overlay=skeleton(body)
 const layers=[figure,overlay.dots,overlay.links]
 const controls=[...document.querySelectorAll('#layers button')]
@@ -38,7 +45,7 @@ controls.forEach((button,i)=>button.onclick=()=>{
  }
  applyLayers()
 })
-import {createFloor} from './floor.js'
+import {createFloor} from './floor.js?v=20261229'
 const updateFloor=createFloor(body)
 let renderer
 applyLayers()
@@ -115,14 +122,20 @@ function rebuild(){
  try{setup();refresh()}
  catch{$('hint').textContent='此裝置的 3D 暫時無法使用，請重新整理頁面。'}
 }
-function pose(points){
+function pose(points,frame){
  body.visible=!!points
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
- paint(points)
+ const recorded=!!frame?.facing
+ wooden.visible=!recorded
+ measured.group.visible=ball.group.visible=recorded
+ if(recorded){
+  measured.update(points,frame.facing,ball.released(frame))
+  ball.update(frame)
+ }else paint(points)
  overlay.update(points)
  const floorY=sample?-1:$('demo').hidden?-.94:Math.min(points[27].y,points[28].y)-.094
- updateFloor(points,floorY,!!sample)
+ updateFloor(points,floorY,!!sample,recorded?frame.ground:null)
  draw()
 }
 function setup(){
@@ -158,7 +171,13 @@ const CORE=[11,12,13,14,15,16,23,24,25,26,27,28]
 const vectors=points=>Array.from({length:33},(_,i)=>new T.Vector3().fromArray(points,i*3))
 // 濾波後的姿勢套到人偶比例，並標示推估或低可信度
 function show(frame,moving=false){
- if(!frame.points||sample)return pose(frame.points) // 動捕示範是實測關節，直接使用
+ if(sample){ // 動捕示範是實測關節與方向，直接使用
+  pose(frame.points,frame)
+  showLesson()
+  $('hint').textContent='棒球位置為推估'
+  return
+ }
+ if(!frame.points)return pose(null)
  pose(retarget(vectors(frame.points),null,profile))
  const unsure=CORE.some(j=>frame.state[j]===HIDDEN)
  $('hint').textContent=moving?(unsure?'補間 · 部分關節可信度低':'補間推估'):frame.estimated?'補格推估 · 請對照原片':unsure?'部分關節可信度低，請對照原片':''
@@ -185,6 +204,13 @@ function pause(){
  $('play').textContent='播放'
  cancelAnimationFrame(clock)
  video.pause()
+}
+function showLesson(){
+ const now=stepAt(sample.events,index)
+ if($('lesson').dataset.step===sample.id+now)return
+ $('lesson').dataset.step=sample.id+now
+ $('events').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-current',String(i===now)))
+ teach(sample,now)
 }
 let interacted=false
 function step(i){interacted=true;pause();display(i)}
@@ -344,7 +370,7 @@ $('file').onchange=async e=>{
  $('side').textContent='側面'
  $('rear').textContent='背面'
  picker.value=''
- $('events').hidden=true
+ $('events').hidden=$('lesson').hidden=true
  profile=proportions
  $('fit').textContent=''
  interacted=false
@@ -439,7 +465,7 @@ $('file').onchange=async e=>{
 }
 
 const picker=$('pitch')
-let samples=[]
+let samples=[],ranked=0
 async function loadPitch(){
  job?.abort()
  job=new AbortController()
@@ -450,27 +476,26 @@ async function loadPitch(){
  if(!selected)return
  $('status').textContent='載入 Driveline 動捕資料…'
  try{
-  const response=await fetch('./obp/'+selected.id+'.json',{signal})
-  const {ticks,keys,xyz}=await response.json()
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229',{signal})
+  const data=await response.json()
   if(signal.aborted)return
   setup()
   sample=selected
   $('front').textContent='側視'
   $('side').textContent='捕手'
   $('rear').textContent='反側'
-  frames=ticks.map((tick,i)=>{
-   const points=[]
-   keys.forEach((key,j)=>points[key]=new T.Vector3(...xyz[i][j]).multiplyScalar(.001))
-   return {points,time:tick/360}
-  })
+  frames=readFrames(data)
+  for(const frame of frames)frame.ground=data.ground
+  measured.load(data.body,sample.hand==='右')
+  ball.load(frames,sample.events[3],sample.hand==='右',data.plate,sample.speed)
   $('panel').hidden=false
   $('transport').hidden=false
   $('source').hidden=video.hidden=true
   $('demo').hidden=true
-  $('events').hidden=false
+  $('events').hidden=$('lesson').hidden=false
   $('progress').value=0
   $('fit').textContent=''
-  $('status').textContent='OBP '+sample.id+' · 投手 '+sample.user+' · '+sample.hand+'投 '+sample.speed+' mph · 臂角 '+sample.angle+'°'
+  $('status').textContent=sample.hand+'投 · '+sample.age+' 歲 · '+sample.speed+' mph · 量測排名 '+sample.rank+' / '+ranked+' · '+sample.id
   timeline.max=frames.length-1
   body.rotation.set(.27,0,0)
   camera.zoom=1
@@ -483,13 +508,15 @@ async function loadPitch(){
 }
 async function initSamples(){
  try{
-  samples=await (await fetch('./obp/index.json')).json()
-  const groups=['一般高臂位','3/4','側投近似','最低臂位（未確認下勾）']
-  groups.forEach((name,i)=>{
+  const list=await (await fetch('./obp/index.json?v=20261229')).json()
+  samples=list.pitches
+  ranked=list.ranked
+  teach=lesson($('lesson'),list.norms)
+  new Set(samples.map(item=>item.group)).forEach(name=>{
    const group=document.createElement('optgroup')
    group.label=name
-   for(const item of samples.slice(i*3,i*3+3)){
-    group.append(new Option(name+' · '+item.hand+'投 '+item.angle+'°',item.id))
+   for(const item of samples.filter(item=>item.group===name)){
+    group.append(new Option(name+' · '+item.hand+'投 '+item.speed+' mph · 臂角 '+item.angle+'°',item.id))
    }
    picker.append(group)
   })

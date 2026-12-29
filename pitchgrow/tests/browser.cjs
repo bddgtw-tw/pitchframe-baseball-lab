@@ -76,21 +76,22 @@ const T={
 // 動捕示範、圖層與影片互相切換
 T.demo=async()=>{
  const p=await open(),at=()=>p.evaluate(()=>+document.getElementById('time').value),max=()=>p.evaluate(()=>+document.getElementById('time').max)
- await p.waitForFunction(()=>/^OBP/.test(document.getElementById('status').textContent))
+ await p.waitForFunction(()=>/量測排名/.test(document.getElementById('status').textContent))
  const a=await at();await p.waitForTimeout(400);ok('動捕示範自動播放',a!==await at())
  const end=await max();await p.click('#play');await seek(p,end-2);await p.click('#play');await p.waitForTimeout(500)
  ok('動捕示範循環',await at()<end-2&&await p.textContent('#play')==='暫停')
  const spots=[];for(const n of [0,1,2,3]){await p.locator('#events button').nth(n).click();spots.push(await at())}
  ok('四個事件依序跳轉',spots.every((v,i)=>!i||v>spots[i-1]),spots.join(' '))
+ const talk=await p.textContent('#lesson');ok('學習說明跟著事件',/放球/.test(talk)&&/球速/.test(talk)&&await p.textContent('#hint')==='棒球位置為推估')
  await seek(p,20);await p.locator('#next').hover();await p.mouse.down();await p.waitForTimeout(900);await p.mouse.up();const far=await at();await p.waitForTimeout(300)
  ok('長按連續逐格、放開即停',far>22&&far===await at(),`20 ${far}`)
  const c=await hash(p);await p.locator('#layers button').nth(1).click();const d=await hash(p);await p.locator('#layers button').nth(1).click()
  ok('關節圖層可開關',c!==d&&c===await hash(p))
  await p.setInputFiles('#file',clip);await p.waitForFunction(()=>/預設比例/.test(document.getElementById('status').textContent))
  const id=await p.evaluate(()=>{const s=document.getElementById('pitch');s.value=s.querySelectorAll('optgroup option')[4].value;s.onchange();return s.value})
- await p.waitForTimeout(2500);ok('建模中切回動捕',(await st(p)).startsWith('OBP '+id)&&!p.errs.length,p.errs.join())
+ await p.waitForTimeout(2500);ok('建模中切回動捕',(await st(p)).endsWith(id)&&!p.errs.length,p.errs.join())
  await p.setInputFiles('#file',clip);const s=await done(p)
- ok('再切回影片',/已完成/.test(s)&&await p.locator('#events').isHidden()&&!p.errs.length,s+p.errs)
+ ok('再切回影片',/已完成/.test(s)&&await p.locator('#events').isHidden()&&await p.locator('#lesson').isHidden()&&!p.errs.length,s+p.errs)
 }
 if(empty)T.empty=async()=>{const p=await open();await p.setInputFiles('#file',empty);const s=await done(p);ok('無人畫面',/未辨識到/.test(s),s)}
 const only=process.env.ONLY?.split(',')

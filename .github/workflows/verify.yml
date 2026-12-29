@@ -24,3 +24,5 @@ jobs:
         run: node scripts/verify.mjs
       - name: Test pitching event detection
         run: node tests/events.test.cjs
+      - name: Test motion-capture demos
+        run: node tests/obp-demo.test.mjs

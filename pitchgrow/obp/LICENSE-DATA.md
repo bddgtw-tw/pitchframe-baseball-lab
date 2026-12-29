@@ -1,4 +1,4 @@
-Derived from Driveline Baseball R&D, OpenBiomechanics Project dataset-v1 (https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1). PitchGrow selected trials, combined landmarks and head/foot markers, changed axes, resampled and rounded coordinates. Adapted data distributed under the same terms.
+Derived from Driveline Baseball R&D, OpenBiomechanics Project dataset-v1 (https://github.com/drivelineresearch/openbiomechanics/releases/tag/dataset-v1). PitchGrow selected trials, combined landmarks and head/foot markers, derived segment facings and body widths from the C3D markers, changed axes, resampled and rounded coordinates. Adapted data distributed under the same terms.
 
 # Data & Documentation License — CC BY-NC-SA 4.0
 
