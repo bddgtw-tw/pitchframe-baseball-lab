@@ -28,7 +28,7 @@ canvas{height:clamp(250px,calc(100svh - 410px),540px)}
 #panel:has(#demo:not([hidden])) canvas{height:clamp(290px,54svh,580px)}
 @media(min-width:760px){canvas{height:62svh}}
 @media(max-width:350px){h1{font-size:18px}body{padding:10px}}
-</style>
+#hint{font-size:13px;background:#102032cb;border-radius:8px}#hint:not(:empty){padding:4px 8px}</style>
 <header><b>Pitch<i>Grow</i></b><a href="compare.html">雙片比較與量角 ↗</a></header>
 <h1>自由視角重播</h1>
 <label>＋　匯入影片<input id="file" type="file" accept="video/*"></label>
@@ -44,6 +44,6 @@ canvas{height:clamp(250px,calc(100svh - 410px),540px)}
 <nav><button id="out">縮小</button><button id="zoom">放大</button><button id="source" hidden>隱藏原片</button></nav>
 <small>單指拖曳旋轉，播放時也能切換視角。</small>
 </div></div>
-<p><small>單鏡頭推估 3D 骨架，以髖部為中心。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
+<p><small>單鏡頭推估姿勢，木偶以髖部為中心，四肢採固定比例。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
 <script src="ai.js"></script><script type="module" src="replay.js"></script>
 </html>

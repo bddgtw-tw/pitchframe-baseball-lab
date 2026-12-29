@@ -1,3 +1,4 @@
+import {retarget} from './rig.js'
 import * as T from './three.js'
 const $=id=>document.getElementById(id)
 window.asset=name=>new URL(name,location.href).href
@@ -85,6 +86,7 @@ function display(i){
  if(!frame)return
  timeline.value=index
  pose(frame.points)
+ if(frame.uncertain)$('hint').textContent='部分關節可信度低，請對照原片'
  showTime()
  if(video.readyState>=1&&!video.hidden)video.currentTime=frame.time
 }
@@ -93,7 +95,8 @@ function pause(){
  $('play').textContent='播放'
  cancelAnimationFrame(clock)
 }
-function step(i){pause();display(i)}
+let interacted=false
+function step(i){interacted=true;pause();display(i)}
 timeline.oninput=()=>step(+timeline.value)
 $('prev').onclick=()=>step(index-1)
 $('next').onclick=()=>step(index+1)
@@ -103,6 +106,7 @@ $('source').onclick=()=>{
  display(index)
 }
 $('play').onclick=()=>{
+ interacted=true
  if(playing)return pause()
  if(frames.length<2)return
  if(index===frames.length-1)display(0)
@@ -146,6 +150,7 @@ $('file').onchange=async e=>{
  const {signal}=job
  pause()
  frames=[]
+ interacted=false
  timeline.max=0
  $('progress').value=0
  $('panel').hidden=true
@@ -176,9 +181,12 @@ $('file').onchange=async e=>{
    if(signal.aborted)return
    const result=detector.detect(reader).worldLandmarks
    const landmarks=result.length===1?result[0]:null
-   const points=landmarks?.map(p=>p.visibility>=.55?new T.Vector3(p.x,-p.y,-p.z):null)
-   const valid=points&&edges.filter(([a,b])=>points[a]&&points[b]).length>=5
-   frames.push({time,points:valid?points:null})
+   const raw=landmarks?.map(p=>new T.Vector3(p.x,-p.y,-p.z))
+   const valid=raw&&raw.every(p=>Number.isFinite(p.lengthSq()))&&
+    edges.filter(([a,b])=>landmarks[a].visibility>=.55&&landmarks[b].visibility>=.55).length>=5
+   const uncertain=valid&&[11,12,13,14,15,16,23,24,25,26,27,28].some(j=>landmarks[j].visibility<.55)
+   const points=valid?retarget(raw,frames.at(-1)?.points):null
+   frames.push({time,points,uncertain})
    timeline.max=i
    if(valid&&++found===1){
     $('panel').hidden=false
@@ -195,6 +203,7 @@ $('file').onchange=async e=>{
    if(found)showTime()
   }
   $('status').textContent=found?'已完成 · '+found+' / '+count+' 格可辨識，拖曳人體切換視角。':'未辨識到單人姿勢。請換一段光線充足、全身入鏡的影片。'
+  if(found&&!interacted)$('play').click()
  }catch(error){
   if(!signal.aborted)$('status').textContent=error.message+' 可改用雙片比較。'
  }finally{

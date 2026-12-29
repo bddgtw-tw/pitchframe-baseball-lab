@@ -1,79 +1,88 @@
 import * as T from './three.js'
 const vector=(x,y,z)=>new T.Vector3(x,y,z)
 const up=vector(0,1,0)
+const wood=0xe3bd8b,light=0xf5dbb3,dark=0x704d39
+const midpoint=(a,b)=>a.clone().lerp(b,.5)
+function shape(parent,geometry,color){
+ const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color,roughness:.7}))
+ parent.add(mesh)
+ return mesh
+}
+function oval(parent,color,x,y,z,w,h,d){
+ const part=shape(parent,new T.SphereGeometry(1,24,16),color)
+ part.position.set(x,y,z)
+ part.scale.set(w,h,d)
+ return part
+}
+function playerHead(){
+ const group=new T.Group()
+ oval(group,light,0,0,0,.106,.14,.111)
+ oval(group,wood,0,-.02,.108,.018,.023,.022)
+ return group
+}
+function align(mesh,a,b){
+ const delta=b.clone().sub(a)
+ mesh.position.copy(midpoint(a,b))
+ mesh.scale.y=delta.length()
+ mesh.quaternion.setFromUnitVectors(up,delta.normalize())
+}
+function orient(mesh,across,vertical){
+ const y=vertical.clone().normalize()
+ const z=across.clone().cross(y).normalize()
+ if(z.lengthSq()<.5)return
+ mesh.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z),y,z))
+}
 export function mannequin(body){
- const pieces=[]
- const white=0xdde6f0, navy=0x36465e, left=0x38b9fa, right=0xff9338
- function part(shape,color){
-  const m=new T.Mesh(shape,new T.MeshStandardMaterial({color,roughness:.48,metalness:.12}))
-  body.add(m)
-  pieces.push(m)
-  return m
+ const head=playerHead()
+ const torso=new T.Group()
+ body.add(head,torso)
+ const profile=[[0,.22],[.092,.25],[.135,.43],[.169,.69],[.177,.87],[.152,1],[.064,1.08],[0,1.08]]
+ shape(torso,new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),32),light).scale.z=.72
+ oval(torso,dark,0,.74,.124,.008,.185,.006)
+ oval(torso,wood,0,.17,0,.098,.156,.084)
+ const pelvis=oval(body,wood,0,0,0,.173,.104,.112)
+ const neck=shape(body,new T.CylinderGeometry(.048,.062,1,18),dark)
+ const segments=[]
+ function limb(i,j,r1,r2,color,from=0,to=1){
+  const tube=shape(body,new T.CylinderGeometry(r2,r1,1,20),color)
+  segments.push(p=>align(tube,p[i].clone().lerp(p[j],from),p[i].clone().lerp(p[j],to)))
  }
- function oval(color){
-  const m=part(new T.SphereGeometry(1,24,18),color)
-  return (p,x,y=x,z=x)=>{
-   if(!p)return
-   m.visible=true
-   m.position.copy(p)
-   m.scale.set(x,y,z)
-  }
+ function joint(i,r,color){
+  const m=oval(body,color,0,0,0,r,r,r)
+  segments.push(p=>m.position.copy(p[i]))
  }
- function link(color,r1,r2){
-  const m=part(new T.CylinderGeometry(r2,r1,1,24),color)
-  return (a,b)=>{
-   if(!a||!b)return
-   const axis=b.clone().sub(a)
-   m.visible=true
-   m.position.copy(a).lerp(b,.5)
-   m.scale.y=axis.length()
-   m.quaternion.setFromUnitVectors(up,axis.normalize())
-  }
+ for(const s of [0,1]){
+  const accent=s?0xff9338:0x38b9fa
+  joint(11+s,.064,accent)
+  limb(11+s,13+s,.058,.04,wood,.09,.93)
+  joint(13+s,.046,accent)
+  limb(13+s,15+s,.047,.029,light,.09,.94)
+  joint(15+s,.035,accent)
+  limb(15+s,19+s,.03,.036,wood,.16)
+  joint(19+s,.037,wood)
+  joint(23+s,.079,accent)
+  limb(23+s,25+s,.078,.056,light,.08,.93)
+  joint(25+s,.059,accent)
+  limb(25+s,27+s,.058,.033,wood,.08,.94)
+  joint(27+s,.042,accent)
+  limb(27+s,31+s,.046,.037,light)
+  joint(31+s,.037,light)
  }
- const limbs=[]
- for(const side of [0,1]){
-  const tint=side?right:left
-  for(const [i,j,start,end,color] of [[11,13,.061,.044,white],[13,15,.049,.029,tint],[15,19,.032,.038,navy],[23,25,.083,.057,navy],[25,27,.058,.033,white],[27,31,.047,.035,tint]]){
-   const joint=oval(tint),segment=link(color,start,end),tip=oval(color)
-   limbs.push(p=>{
-    const a=p[i+side],b=p[j+side]
-    if(!a)return
-    joint(a,start*1.03)
-    if(!b)return
-    segment(a,b)
-    tip(b,end)
-   })
-  }
- }
- const profile=[[0,-1],[.64,-.96],[.68,-.55],[.78,-.15],[.99,.38],[1,.65],[.91,.81],[.4,.98],[0,1]]
- const chest=part(new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),36),white)
- const pelvis=part(new T.SphereGeometry(1,24,18),navy)
- const neck=link(navy,.05,.046),skull=oval(white),face=oval(navy)
- const mid=(a,b)=>a&&b?a.clone().lerp(b,.5):null
  return p=>{
-  for(const m of pieces)m.visible=false
-  for(const limb of limbs)limb(p)
-  const top=mid(p[11],p[12]),bottom=mid(p[23],p[24])
-  if(top&&bottom){
-   const y=top.clone().sub(bottom)
-   const length=y.length()
-   y.normalize()
-   for(const [m,i,t,width,height,depth] of [[chest,11,.595,.51,.48,.115],[pelvis,23,.065,.78,.26,.115]]){
-    const x=p[i].clone().sub(p[i+1])
-    const span=x.length()
-    const z=x.cross(y).normalize()
-    m.visible=true
-    m.position.copy(bottom).lerp(top,t)
-    m.scale.set(Math.max(.135,span*width),length*height,depth)
-    m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(y.clone().cross(z),y,z))
-   }
-  }
-  const h=mid(p[7],p[8])
-  if(h){
-   neck(top,h)
-   skull(h,.098,.128,.105)
-   if(p[0])face(h.clone().add(p[0].clone().sub(h).setLength(.104)),.027)
-  }
+  const shoulders=midpoint(p[11],p[12]),hips=midpoint(p[23],p[24])
+  const spine=shoulders.clone().sub(hips)
+  torso.position.copy(hips)
+  torso.scale.y=spine.length()
+  orient(torso,p[11].clone().sub(p[12]),spine)
+  pelvis.position.copy(hips)
+  orient(pelvis,p[23].clone().sub(p[24]),spine)
+  const ears=midpoint(p[7],p[8])
+  head.position.copy(ears)
+  align(neck,shoulders,ears)
+  const across=p[7].clone().sub(p[8])
+  if(p[0])orient(head,across,p[0].clone().sub(ears).cross(across))
+  else head.quaternion.copy(torso.quaternion)
+  for(const update of segments)update(p)
  }
 }
 export function demo(){
