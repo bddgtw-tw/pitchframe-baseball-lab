@@ -1,4 +1,4 @@
-import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229n'
+import {retarget,between,fillShortGaps,proportions,fitBody} from './rig.js?v=20261229p'
 import * as T from './three.js'
 let sample=null
 const $=id=>document.getElementById(id)
@@ -6,8 +6,8 @@ window.asset=name=>new URL(name,location.href).href
 const video=document.querySelector('video')
 const canvas=document.querySelector('canvas')
 const scene=new T.Scene()
-import {finish,when,REST} from './pace.js?v=20261229n'
-import {createLens} from './lens.js?v=20261229n'
+import {finish,when,REST} from './pace.js?v=20261229p'
+import {createLens} from './lens.js?v=20261229p'
 const lens=createLens()
 const body=new T.Group()
 const sky=new T.HemisphereLight(0xffffff,0x648392,2)
@@ -16,23 +16,24 @@ const sun=new T.DirectionalLight(0xffffff,2)
 sun.position.set(3,4,5)
 scene.add(sun)
 const edges=[[11,12],[11,13],[13,15],[15,19],[12,14],[14,16],[16,20],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32],[27,29],[28,30],[29,31],[30,32]]
-import {mannequin,demo,standing} from './avatar.js?v=20261229n'
-import {skeleton} from './skeleton.js?v=20261229n'
+import {mannequin,demo,standing} from './avatar.js?v=20261229p'
+import {skeleton} from './skeleton.js?v=20261229p'
 const figure=new T.Group()
 body.add(figure)
 const wooden=new T.Group()
 figure.add(wooden)
 const paint=mannequin(wooden)
-import {measuredFigure,readFrames} from './measured.js?v=20261229n'
-import {createBall} from './ball.js?v=20261229n'
-import {place} from './release.js?v=20261229n'
-import {createMarks} from './marks.js?v=20261229n'
-import {createPicker,picture,slot} from './picker.js?v=20261229n'
-import {createMotion,createCharts} from './motion.js?v=20261229n'
-import {createLayers} from './layers.js?v=20261229n'
-import {lesson,stepAt} from './lesson.js?v=20261229n'
-import {toyFigure,loadToy,readAxes} from './toy/toy.js?v=20261229n'
-import {plastic,studio} from './toy/look.js?v=20261229n'
+import {measuredFigure,readFrames} from './measured.js?v=20261229p'
+import {createBall} from './ball.js?v=20261229p'
+import {place} from './release.js?v=20261229p'
+import {createCloseup} from './closeup.js?v=20261229p'
+import {createMarks} from './marks.js?v=20261229p'
+import {createPicker,picture,slot} from './picker.js?v=20261229p'
+import {createMotion,createCharts} from './motion.js?v=20261229p'
+import {createLayers} from './layers.js?v=20261229p'
+import {lesson,stepAt} from './lesson.js?v=20261229p'
+import {toyFigure,loadToy,readAxes} from './toy/toy.js?v=20261229p'
+import {plastic,studio} from './toy/look.js?v=20261229p'
 const measured=measuredFigure(figure),ball=createBall(body)
 let toy,arriving
 // Always on screen, so a screenshot keeps it: what the replay is and is not.
@@ -41,7 +42,8 @@ const CAVEAT={pitch:'成人示範（約 17 到 28 歲）・不是兒童標準・
 const fetchToy=()=>arriving??=loadToy().catch(()=>{arriving=null})
 let teach
 const overlay=skeleton(body)
-const marks=createMarks(body,$('stage'))
+const marks=createMarks(body,$('stage')),closeup=createCloseup($('stage'),body,()=>slowly())
+let posed=null // the pose on screen: points and time
 const motion=createMotion(body,$('stage')),charts=createCharts($('charts'),i=>step(i))
 let moving=null // centre of mass and speeds of the pitch shown
 const still=()=>!playing&&sample.events.indexOf(index)>0
@@ -55,14 +57,15 @@ const layers=createLayers($('layers'),$('tune'),on=>{
  $('legend').hidden=!on.dots
  marks.group.visible=on.angle
  $('stage').classList.toggle('plain',!on.angle)
+ closeup.show(on.near)
  motion.show(on)
  charts.show(on)
  if(on.mass||on.speed||on.order)fetchMotion()
  draw()
 })
-import {groundLevel} from './mound.js?v=20261229n'
-import {createViews,subject} from './views.js?v=20261229n'
-import {createFloor} from './floor.js?v=20261229n'
+import {groundLevel} from './mound.js?v=20261229p'
+import {createViews,subject} from './views.js?v=20261229p'
+import {createFloor} from './floor.js?v=20261229p'
 const updateFloor=createFloor(body)
 const light=studio(scene,body,updateFloor,[sky,sun])
 let renderer
@@ -75,9 +78,11 @@ function draw(){
  body.position.applyEuler(body.rotation).negate() // the camera travels with the pitcher
  body.updateMatrixWorld()
  lens.camera.updateMatrixWorld()
- marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight,[[canvas.clientWidth-96,0,canvas.clientWidth,58],[0,0,180,42]])
+ const near=posed&&closeup.place(posed.time,!playing)
+ marks.place(lens.camera,canvas.clientWidth,canvas.clientHeight,[[canvas.clientWidth-96,0,canvas.clientWidth,58],[0,0,180,42],...(near?[near]:[])])
  motion.place(lens.camera,canvas.clientWidth,canvas.clientHeight)
  renderer.render(scene,lens.camera)
+ if(near)closeup.render(renderer,scene,posed.points,near,canvas.clientHeight,[marks.group,motion.mass,motion.joint,ball.trail,ball.rim,updateFloor.group])
 }
 // One size for the whole motion, so nothing leaves the picture or changes scale while it plays.
 let index=0,part=0 // frame shown, and how far on to the next
@@ -132,6 +137,7 @@ canvas.onpointermove=e=>{
 canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001))}
 function pose(points,frame){
  body.visible=!!points
+ posed=points&&sample?{points,time:frame.time}:null
  $('hint').textContent=points?'':'這一格無法辨識單人姿勢'
  if(!points)return draw()
  const recorded=!!frame?.facing
@@ -297,6 +303,28 @@ $('play').onclick=()=>{
  }
  clock=requestAnimationFrame(tick)
 }
+// The hand round release, .18 s of recording shown in 5 s; then it stands still again.
+function slowly(){
+ if(!sample)return
+ interacted=true
+ resting=false
+ pause()
+ const release=frames[sample.events[3]].time,from=release-.08,to=Math.min(release+.1,frames.at(-1).time),since=performance.now()
+ mark(true)
+ motion.update(index,false)
+ marks.show(-1)
+ $('slow').hidden=false
+ function tick(now){
+  const time=Math.min(to,from+Math.max(0,(now-since)/1000-.4)*.036)
+  let i=0
+  while(frames[i+1]?.time<=time+1e-6)i++
+  const a=frames[i],b=frames[i+1]
+  display(i,b?T.MathUtils.clamp((time-a.time)/(b.time-a.time),0,1):0)
+  if(time>=to){const at=index;pause();return display(at)}
+  clock=requestAnimationFrame(tick)
+ }
+ clock=requestAnimationFrame(tick)
+}
 function wait(v,event,signal){
  return new Promise((resolve,reject)=>{
   const timer=setTimeout(fail,15000)
@@ -329,6 +357,7 @@ $('file').onchange=async e=>{
  layers.recorded(false)
  moving=null
  motion.clear()
+ closeup.clear()
  charts.clear()
  marks.show(-1)
  ball.clear()
@@ -416,7 +445,7 @@ async function fetchMotion(){
  if(!pitch||moving===pitch.id)return
  moving=pitch.id
  try{
-  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229n')).json()
+  const data=await (await fetch('./obp/motion/'+pitch.id+'.json?v=20261229p')).json()
   if(sample!==pitch)return
   motion.load(frames,data,pitch,frames[0].mound)
   charts.load(frames,data,pitch)
@@ -436,7 +465,7 @@ async function loadPitch(selected){
  $('status').textContent=''
  try{
   const waiting=fetchToy()
-  const response=await fetch('./obp/'+selected.id+'.json?v=20261229n',{signal})
+  const response=await fetch('./obp/'+selected.id+'.json?v=20261229p',{signal})
   const data=await response.json()
   const asset=await waiting
   if(signal.aborted)return
@@ -466,6 +495,7 @@ async function loadPitch(selected){
   moving=null
   motion.load(frames,null,sample,data.mound)
   charts.clear()
+  closeup.load(frames,sample)
   layers.recorded(true)
   timeline.max=frames.length-1
   shown=subject(frames,groundLevel(data.mound)-.05)
@@ -489,7 +519,7 @@ async function initSamples(){
  wooden.visible=false // the pitcher is on the way: no stand-in unless that fails
  draw()
  try{
-  const list=await (await fetch('./obp/picks.json?v=20261229n')).json()
+  const list=await (await fetch('./obp/picks.json?v=20261229p')).json()
   samples=list.pitches
   ranked=list.ranked
   teach=lesson($('lesson'),list.norms)

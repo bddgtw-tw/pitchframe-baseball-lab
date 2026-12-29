@@ -42,6 +42,9 @@ video{position:absolute;left:10px;bottom:26px;width:19%;max-height:24%;border-ra
 #stage .mark{left:0;top:0;font-size:14px;font-weight:700;line-height:24px;white-space:nowrap;color:#ffe066;background:#0c1019d0;padding:0 7px}#marks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:#ffe066;stroke-width:1;opacity:.8}#stage.plain .mark,#stage.plain #marks{display:none}
 #stage #tag{left:0;top:0;font-size:13px;font-weight:700;color:#ff8fcf;background:#0c1019b8}
 #stage #shift{left:8px;top:10px;font-size:14px;line-height:26px;padding:0 9px;background:#0c1019a8}#shift.off{display:none}#shift b{font-weight:700}
+#closeup{position:absolute;left:8px;top:46px;width:158px;height:172px;padding:0;overflow:hidden;background:none;border:2px solid var(--lime);border-radius:12px;z-index:1}#closeup.right{left:auto;right:8px;top:60px}
+#closeup.small{width:122px;height:136px}#closeup.small b{font-size:12px;padding:0 6px}
+#closeup b{position:absolute;left:0;top:0;right:0;font-size:14px;line-height:26px;text-align:left;padding:0 8px;background:var(--lime);color:var(--ink)}#closeup b::after{content:"";position:absolute;right:9px;top:8px;border:solid transparent;border-width:5px 0 5px 8px;border-left-color:var(--ink)}#closeup small{position:absolute;right:4px;bottom:3px;font-size:11px;line-height:1.4;color:#ffd08a;background:#0c1019a0;padding:0 5px;border-radius:5px}
 #charts{display:flex;height:96px;border-top:1px solid #2c394c;background:#0e1420}.chart{position:relative;flex:1;min-width:0}.chart+.chart{border-left:1px solid #2c394c}
 .chart svg{display:block;width:100%;height:96px;touch-action:none;cursor:ew-resize}.chart text{font:600 12px system-ui;fill:#dbe6f7;stroke:none}.chart .event{stroke:#46566f;stroke-width:1}.chart .here{stroke:#fff}.chart .zero{stroke:#46566f;stroke-width:1;stroke-dasharray:2 4}.chart .now{stroke:#fff;stroke-width:1.5}
 #swap{position:absolute;right:0;top:0;min-height:44px;padding:0 10px 18px;border:0;background:none;font-size:12px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
@@ -76,7 +79,9 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}
  #tune{display:none}
  #panel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:20px;align-items:center}
 }
+@media(min-width:760px) and (min-height:640px){#closeup{width:220px;height:234px}}
 @media(orientation:landscape) and (max-height:520px){
+ #closeup{width:124px;height:138px}#closeup b{font-size:12px;padding:0 6px}
  body{padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
  canvas{height:calc(100svh - 76px)}#panel:not([hidden]){gap:12px}#more{display:none}
  body.charts canvas{height:calc(100svh - 173px)}
@@ -118,7 +123,7 @@ dialog [aria-pressed=true]{background:var(--lime);color:var(--ink)}
 <small id="facts"></small><small id="slope"></small>
 <section id="lesson" aria-live="polite" hidden></section>
 <div class="key"><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M3 7h38"/></svg>手的實測路徑</span><span><svg viewBox="0 0 44 14" aria-hidden="true"><path d="M4 7h38" stroke-dasharray=".1 9"/></svg>推估球路</span></div>
-<small>白線是重心，由 Driveline 依體節模型計算，不是直接量到。紫色是往本壘的前進，青色是高度。點人物的關節可以看它的軌跡。順序圖畫的是骨盆旋轉、軀幹旋轉、手肘伸直、肩內旋四種速度，每條線各自以自己的最快速度為頂點，只比較誰先到最快、不比大小；圓點越早代表越早到最快。手肘伸直的最快略早於肩內旋是正常的。步幅、髖肩分離、肩外旋（手臂後仰）與前膝蹬直幅度是 Driveline 公布的數值，弧線照數值畫，和肢體可能略有出入。抬腿與畫面上的軀幹前傾由關節位置計算。</small>
+<small>白線是重心，由 Driveline 依體節模型計算，不是直接量到。紫色是往本壘的前進，青色是高度。點人物的關節可以看它的軌跡。點手部特寫可以慢看放球。順序圖畫的是骨盆旋轉、軀幹旋轉、手肘伸直、肩內旋四種速度，每條線各自以自己的最快速度為頂點，只比較誰先到最快、不比大小；圓點越早代表越早到最快。手肘伸直的最快略早於肩內旋是正常的。步幅、髖肩分離、肩外旋（手臂後仰）與前膝蹬直幅度是 Driveline 公布的數值，弧線照數值畫，和肢體可能略有出入。抬腿與畫面上的軀幹前傾由關節位置計算。</small>
 <p><a href="compare.html">雙片比較與量角 ↗</a></p>
 <small>人偶身上的黑線跟著身體轉：胸口、腹部和骨盆的橫線錯開，就是上下半身的扭轉。前臂的直線從手肘順著轉到手掌正面，中間是推算的。小腿的直線跟著膝蓋轉。</small>
 <h3>姿勢 PR 怎麼算</h3>
@@ -135,5 +140,5 @@ PR 是贏過多少同樣投球手的球：左投和右投分開算，PR 95 表�
 動捕資料與改編資料採 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。僅限非商業用途。職業運動組織或金融分析公司之員工、承包人、關係人及重要股東須先取得特定付費書面授權。<a href="https://github.com/drivelineresearch/openbiomechanics/blob/main/LICENSE-DATA.md">完整條款</a></small>
 <h3>匯入影片</h3><small>建議使用 3–5 秒單人全身影片，僅在裝置上分析。</small><p id="fit"></p><p><small>個人影片：用 MediaPipe 單鏡頭推估姿勢，角度僅供參考，不是精準量測。補格與播放補間均為推估，暫停回到取樣格。單鏡頭推估姿勢，以髖部為中心，依多格估算相對比例，重播時固定。遮擋或快速動作可能造成誤差，請對照原片。</small></p>
 </dialog>
-<script src="ai.js"></script><script type="module" src="replay.js?v=20261229n"></script>
+<script src="ai.js"></script><script type="module" src="replay.js?v=20261229p"></script>
 </html>

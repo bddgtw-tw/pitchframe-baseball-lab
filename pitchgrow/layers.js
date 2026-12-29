@@ -1,7 +1,7 @@
 // The switches for everything drawn on and under the picture. The choice is kept for the next visit.
 const KEY='pitchgrow-layers'
 export const LAYERS=[['body','人體',true],['guide','輔助線',true],['dots','關節',false],['links','骨架',false],['angle','角度',true],['mass','重心',true],
- ['hand','手部軌跡',true],['fly','球路',true],['joint','關節軌跡',false],['speed','速度圖',false],['order','順序圖',false]]
+ ['hand','手部軌跡',true],['fly','球路',true],['joint','關節軌跡',false],['speed','速度圖',false],['order','順序圖',false],['near','手部特寫',true]]
 const CLIP=['body','dots','links'] // what an imported clip has
 export function createLayers(box,opener,apply){
  const on=Object.fromEntries(LAYERS.map(([id,,start])=>[id,start]))
