@@ -1,6 +1,6 @@
 import * as T from './three.js'
-import {spin} from './release.js?v=20261229q'
-import {BALL,GRIP} from './measured.js?v=20261229q'
+import {spin} from './release.js?v=20261229r'
+import {BALL,GRIP} from './measured.js?v=20261229r'
 // The dataset has no ball. Before release it is placed in the throwing hand; after release it flies at the
 // recorded pitch speed toward the middle of the zone, with gravity and no drag. Both are estimates, and so is its spin.
 const MPH=.44704,G=9.81
